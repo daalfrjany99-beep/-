@@ -3,237 +3,133 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>بنغازي تاكسي</title>
+<title>بنغازي تاكسي | احجز سيارة أجرة بضغطة واحدة</title>
+<meta name="description" content="خدمة سيارات أجرة في بنغازي: اختر سائقاً أو سائقة، شاهد السعر قبل الحجز، وتابع سيارتك على الخريطة.">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0b2a3a">
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;600;700&family=Tajawal:wght@400;700&display=swap">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<link rel="stylesheet" href="style.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.9"></script>
 <script src="config.js"></script>
-<script>if(typeof supabase==='undefined'||typeof SB_URL==='undefined')addEventListener('DOMContentLoaded',()=>{document.body.insertAdjacentHTML('afterbegin','<div style="position:fixed;z-index:9999;top:70px;left:10px;right:10px;background:#d8432f;color:#fff;padding:12px;border-radius:12px;font:16px sans-serif">'+(typeof supabase==='undefined'?'مكتبة Supabase ما تحملتش. اتأكدي من الإنترنت وحدثي الصفحة':'ملف config.js ناقص. ارفعيه على GitHub مع باقي الملفات')+'</div>')})</script>
 <style>
-:root{--bg:#f1f5f6;--card:#fff;--fg:#0b2a3a;--mut:#5d7580;--ac:#ffc400;--sea:#0e7c86;--bd:#d3dee2;--red:#d8432f}
-@media(prefers-color-scheme:dark){:root{--bg:#0f1c24;--card:#15262f;--fg:#eaf3f6;--mut:#93abb5;--bd:#2a4350}}
-*{box-sizing:border-box}
-html,body{height:100%;margin:0;font-family:"Readex Pro",Tajawal,system-ui,sans-serif;background:var(--bg);color:var(--fg);-webkit-tap-highlight-color:transparent}
-#map{position:absolute;inset:0;z-index:0}
-#bar{position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);left:10px;right:10px;z-index:500;display:flex;gap:4px;background:var(--card);padding:4px;border-radius:16px;box-shadow:0 4px 18px #0b2a3a45}
-#bar button{flex:1;border:0;background:none;font-weight:600;padding:10px;border-radius:12px;color:var(--mut)}
-#bar button.on{background:var(--fg);color:var(--ac)}
-#sheet{position:absolute;bottom:0;left:0;right:0;z-index:500;background:var(--card);padding:24px 16px calc(16px + env(safe-area-inset-bottom,0px));border-radius:22px 22px 0 0;box-shadow:0 -6px 22px #0b2a3a45;max-height:62%;overflow:auto;display:grid;gap:10px}
-#sheet::before{content:"";position:absolute;top:0;left:0;right:0;height:8px;background:repeating-conic-gradient(var(--fg) 0 25%,var(--ac) 0 50%) 0 0/16px 16px}
-button,input{font:inherit;color:var(--fg);padding:13px;border-radius:14px;border:1.5px solid var(--bd);background:var(--card);width:100%}
-button{font-weight:600;cursor:pointer}
-button.p{background:var(--ac);color:#0b2a3a;border:0;font-weight:700}
-button:focus-visible,input:focus-visible,a.b:focus-visible{outline:3px solid var(--sea);outline-offset:2px}
-a.b{display:block;text-align:center;padding:13px;border-radius:14px;border:1.5px solid var(--bd);color:var(--fg);text-decoration:none;font-weight:600}
-b{font-size:1.2rem;font-weight:700}
-.h{margin:0;color:var(--mut);line-height:1.7}
-.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.pin{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-size:22px;background:var(--ac);border:3px solid #0b2a3a;box-shadow:0 3px 10px #0007}
-.pin.me{width:20px;height:20px;background:#2f7bff;border:3px solid #fff;font-size:0;animation:pulse 2s infinite}
-.pin.dest{background:var(--red);border-color:#fff;font-size:20px}
-@keyframes pulse{0%{box-shadow:0 0 0 0 #2f7bff90}100%{box-shadow:0 0 0 24px #2f7bff00}}
-@media(prefers-reduced-motion:reduce){.pin.me{animation:none}}
+.wrap{max-width:1080px;margin:auto;padding:0 18px}
+nav{position:sticky;top:0;z-index:20;background:#0b2a3af2;backdrop-filter:blur(8px)}
+nav .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
+nav b{color:var(--ac);font-size:1.3rem}
+nav a.l{color:#cfe3ea;text-decoration:none;margin-inline-start:18px;font-size:.95rem}
+nav .btn{padding:8px 18px;margin-inline-start:18px}
+.hero{background:radial-gradient(1000px 400px at 80% -10%,#14899533,transparent),linear-gradient(160deg,#0b2a3a,#0e5560);color:#fff;padding:64px 0 80px}
+.hero .wrap{display:grid;grid-template-columns:1.2fr 1fr;gap:32px;align-items:center}
+.hero h1{font-size:clamp(2rem,5vw,3.2rem);line-height:1.35;margin:0 0 14px}
+.hero h1 span{color:var(--ac)}
+.hero p{color:#cfe3ea;font-size:1.1rem;margin:0 0 26px}
+.hero .acts{display:flex;gap:12px;flex-wrap:wrap}
+.hero .btn:not(.btn-p){background:#ffffff14;color:#fff;border-color:#ffffff40}
+.mock{background:#ffffff0f;border:1px solid #ffffff25;border-radius:26px;padding:22px;text-align:center}
+.mock .car{font-size:4.5rem;animation:go 3s ease-in-out infinite alternate}
+@keyframes go{to{transform:translateX(-26px)}}
+.mock .live{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+.mock .live span{background:#ffffff1a;padding:6px 14px;border-radius:99px;font-size:.9rem}
+section{padding:60px 0}
+h2{font-size:1.8rem;margin:0 0 6px}
+.sub{color:var(--mut);margin:0 0 30px}
+.cats{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.cat{border-radius:24px;padding:28px;color:#fff;text-decoration:none;display:block;position:relative;overflow:hidden;transition:transform .2s}
+.cat:hover{transform:translateY(-4px)}
+.cat.f{background:linear-gradient(145deg,#d6336c,#8b2a8f)}
+.cat.m{background:linear-gradient(145deg,#1c7ed6,#0b4f8a)}
+.cat .e{font-size:3.2rem}
+.cat h3{margin:6px 0;font-size:1.5rem}
+.cat p{margin:0 0 14px;opacity:.92}
+.cat .go{background:#fff;color:#0b2a3a;display:inline-block;padding:9px 20px;border-radius:12px;font-weight:700}
+.steps,.feat{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.box{background:var(--card);border:1px solid var(--bd);border-radius:20px;padding:22px}
+.box .n{width:42px;height:42px;border-radius:50%;background:var(--ac);color:#0b2a3a;display:grid;place-items:center;font-weight:700;font-size:1.2rem;margin-bottom:10px}
+.box .i{font-size:2rem}
+.box h3{margin:6px 0 4px;font-size:1.1rem}
+.join{background:linear-gradient(160deg,#0b2a3a,#0e5560);color:#fff;border-radius:28px;padding:40px;display:grid;grid-template-columns:1.4fr 1fr;gap:24px;align-items:center}
+.join h2{color:var(--ac)}
+.join ul{margin:12px 0 0;padding-inline-start:20px;color:#cfe3ea}
+details{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:14px 18px;margin-bottom:10px}
+summary{font-weight:700;cursor:pointer}
+details p{margin:8px 0 0;color:var(--mut)}
+footer{background:#0b2a3a;color:#9fb8c2;text-align:center;padding:30px 18px;font-size:.92rem}
+footer a{color:var(--ac);text-decoration:none}
+@media(max-width:760px){.hero .wrap,.cats,.join{grid-template-columns:1fr}.hero{padding:40px 0 50px}nav a.l{display:none}.join{padding:26px}}
 </style>
 </head>
 <body>
-<div id="map"></div>
-<div id="bar"><button id="t1" class="on">أبي سواق</button><button id="t2">أنا سواق</button></div>
-<div id="sheet"></div>
+<nav><div class="wrap"><b>🚕 بنغازي تاكسي</b><div><a class="l" href="#cats">التصنيفات</a><a class="l" href="#how">كيف يعمل</a><a class="l" href="#drivers">انضم كسائق</a><a class="btn btn-p" href="app.html">احجز الآن</a></div></div></nav>
+<div class="strip"></div>
+
+<header class="hero"><div class="wrap">
+  <div>
+    <h1>سيارتك في بنغازي<br><span>على بعد ضغطة واحدة</span></h1>
+    <p>اختر سائقاً أو سائقة، اعرف السعر قبل أن تحجز، وتابع سيارتك مباشرة على الخريطة. الدفع نقداً للسائق، بلا تعقيد.</p>
+    <div class="acts"><a class="btn btn-p" href="app.html">احجز سيارة الآن</a><a class="btn" href="app.html#driver">دخول السائقين</a></div>
+  </div>
+  <div class="mock"><div class="car">🚕</div><b>سائقون متاحون الآن في بنغازي</b>
+    <div class="live"><span id="cm">👨 سائقون: …</span><span id="cf">👩 سائقات: …</span></div></div>
+</div></header>
+
+<section id="cats"><div class="wrap">
+  <h2>اختر ما يناسبك</h2><p class="sub">نوفر تصنيفين مستقلين للسائقين لتحصل على الراحة والخصوصية التي تريدها.</p>
+  <div class="cats">
+    <a class="cat f" href="app.html?cat=female"><div class="e">👩</div><h3>سائقات نساء</h3><p>للنساء والعائلات والأطفال. سائقات موثّقات بعد مراجعة الرخصة والهوية.</p><span class="go">احجزي مع سائقة ←</span></a>
+    <a class="cat m" href="app.html?cat=male"><div class="e">👨</div><h3>سائقون رجال</h3><p>عدد أكبر من السيارات في كل أنحاء المدينة، ووصول سريع.</p><span class="go">احجز مع سائق ←</span></a>
+  </div>
+</div></section>
+
+<section id="how" style="background:var(--card)"><div class="wrap">
+  <h2>كيف يعمل؟</h2><p class="sub">أربع خطوات فقط من الانطلاق إلى الوصول.</p>
+  <div class="steps">
+    <div class="box"><div class="n">1</div><h3>حدّد وجهتك</h3><p class="h">ابحث عن المكان بالاسم أو اضغط على الخريطة.</p></div>
+    <div class="box"><div class="n">2</div><h3>اختر السائق</h3><p class="h">شاهد الاسم والسيارة والتقييم والمسافة.</p></div>
+    <div class="box"><div class="n">3</div><h3>تابع سيارتك</h3><p class="h">اعرف مكان السائق ووقت وصوله لحظة بلحظة.</p></div>
+    <div class="box"><div class="n">4</div><h3>ادفع وقيّم</h3><p class="h">الدفع نقداً للسائق، ثم قيّم الرحلة بالنجوم.</p></div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>لماذا بنغازي تاكسي؟</h2><p class="sub">صُمّم ليكون بسيطاً وآمناً ومناسباً لأهل المدينة.</p>
+  <div class="feat">
+    <div class="box"><div class="i">💰</div><h3>سعر واضح مسبقاً</h3><p class="h">السعر يُحسب قبل الحجز ولا يتغير أثناء الرحلة.</p></div>
+    <div class="box"><div class="i">🛡️</div><h3>سائقون موثّقون</h3><p class="h">لا يظهر أي سائق إلا بعد مراجعة الرخصة والهوية وصورة السيارة.</p></div>
+    <div class="box"><div class="i">📍</div><h3>تتبّع مباشر</h3><p class="h">شاهد سيارتك تقترب منك على الخريطة.</p></div>
+    <div class="box"><div class="i">⭐</div><h3>تقييمات حقيقية</h3><p class="h">يقيّم الزبائن كل رحلة، فيرتفع مستوى الخدمة.</p></div>
+    <div class="box"><div class="i">📱</div><h3>تطبيق بلا تحميل</h3><p class="h">يعمل من المتصفح على الجوال والحاسوب، ويمكن تثبيته على الشاشة الرئيسية.</p></div>
+    <div class="box"><div class="i">📞</div><h3>تواصل مباشر</h3><p class="h">اتصال أو واتساب مع السائق بعد الحجز.</p></div>
+  </div>
+</div></section>
+
+<section id="drivers"><div class="wrap"><div class="join">
+  <div><h2>انضم كسائق أو سائقة</h2><p style="margin:0;color:#cfe3ea">ابدأ بتحقيق دخل من سيارتك، وأنت من يحدد أوقات عمله.</p>
+    <ul><li>تسجيل خلال دقائق من المتصفح أو الجوال</li><li>عمولة بسيطة ومعلنة، تُخصم من رصيدك</li><li>تصنيف مستقل للسائقات النساء</li></ul></div>
+  <div style="display:grid;gap:10px"><a class="btn btn-p" href="app.html#driver">سجّل الآن</a><a class="btn" style="background:#ffffff14;color:#fff;border-color:#ffffff40" href="app.html#driver">لدي حساب، دخول</a></div>
+</div></div></section>
+
+<section style="padding-top:0"><div class="wrap" style="max-width:780px">
+  <h2>أسئلة شائعة</h2><p class="sub">إجابات سريعة لأكثر ما يُسأل عنه.</p>
+  <details><summary>كيف أدفع الأجرة؟</summary><p>الدفع نقداً للسائق عند الوصول، بالمبلغ الذي ظهر لك قبل الحجز.</p></details>
+  <details><summary>هل أحتاج إلى حساب لأحجز؟</summary><p>لا، الزبون يحجز بالاسم ورقم الهاتف فقط. الحساب مطلوب للسائقين.</p></details>
+  <details><summary>كيف أضمن أن السائقة امرأة؟</summary><p>اختر تصنيف «سائقات نساء» في صفحة الحجز، فتظهر لك السائقات فقط.</p></details>
+  <details><summary>هل يمكنني إلغاء الحجز؟</summary><p>نعم، قبل وصول السائق يمكنك الإلغاء من شاشة الحجز.</p></details>
+  <details><summary>كيف أُثبّت التطبيق؟</summary><p>افتح الموقع في Chrome ثم اختر «إضافة إلى الشاشة الرئيسية».</p></details>
+</div></section>
+
+<footer><b style="color:#fff">🚕 بنغازي تاكسي</b><br>بنغازي، ليبيا · <a href="app.html">احجز الآن</a> · <a href="app.html#driver">دخول السائقين</a><br>خرائط © مساهمو OpenStreetMap</footer>
+
+<script src="common.js"></script>
 <script>
-if (SB_URL.includes('PROJECT_ID')) alert('عدلي ملف config.js وحطي معرف مشروعك مكان PROJECT_ID');
-const SB = supabase.createClient(SB_URL, SB_KEY);
-
-const $ = s => document.querySelector(s);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-const ls = k => { try { return localStorage.getItem(k) || '' } catch (e) { return '' } };
-const sv = (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} };
-const wa = p => { p = String(p).replace(/\D/g, ''); return p.startsWith('0') ? '218' + p.slice(1) : p };
-const km = (a, b, c, d) => { const r = Math.PI / 180, x = (c - a) * r, y = (d - b) * r, h = Math.sin(x / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(y / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)) };
-const eta = k => Math.max(1, Math.round(k / 30 * 60));
-const sheet = h => $('#sheet').innerHTML = h;
-
-const map = L.map('map', { zoomControl: false }).setView([32.1167, 20.0667], 13); // بنغازي
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(map);
-L.control.zoom({ position: 'bottomleft' }).addTo(map);
-
-let me = null, markers = {}, timers = [], rideId = null, sel = null;
-const icon = c => {
-  const k = c == '#2563eb' ? 'me' : c == '#dc2626' ? 'dest' : 'car', s = k == 'me' ? 20 : 40;
-  return L.divIcon({ className: '', html: `<div class="pin ${k}">${k == 'car' ? '🚕' : k == 'dest' ? '📍' : ''}</div>`, iconSize: [s, s], iconAnchor: [s / 2, s / 2] });
-};
-function put(id, lat, lng, c) {
-  if (markers[id]) markers[id].setLatLng([lat, lng]);
-  else markers[id] = L.marker([lat, lng], { icon: icon(c) }).addTo(map);
-  return markers[id];
-}
-function clear() { timers.forEach(clearInterval); timers = []; Object.values(markers).forEach(m => m.remove()); markers = {}; }
-function locate(cb) {
-  if (!navigator.geolocation) return alert('المتصفح ما يدعمش الموقع');
-  navigator.geolocation.getCurrentPosition(p => {
-    me = { lat: p.coords.latitude, lng: p.coords.longitude };
-    put('me', me.lat, me.lng, '#2563eb'); map.setView([me.lat, me.lng], 14); cb && cb();
-  }, () => alert('فعلي الموقع (GPS) من إعدادات المتصفح'), { enableHighAccuracy: true });
-}
-function tab(n) { $('#t1').classList.toggle('on', n == 1); $('#t2').classList.toggle('on', n == 2); }
-
-/* ================= الزبون ================= */
-function cust() {
-  tab(1); stopWatch(); clear(); rideId = null; sel = null; dest = null; curD = null; locate();
-  const load = async () => {
-    if (rideId) return;
-    const { data } = await SB.from('drivers').select('id,name,car,plate,lat,lng').eq('available', true).gt('updated_at', new Date(Date.now() - 12e4).toISOString());
-    const ds = data || [], ids = new Set(ds.map(d => d.id));
-    for (const k in markers) if (k != 'me' && !ids.has(k)) { markers[k].remove(); delete markers[k]; }
-    ds.forEach(d => put(d.id, d.lat, d.lng, '#128a5b').off('click').on('click', () => pick(d)));
-    if (!sel) sheet(`<b>وين رايح؟</b><p class="h">${dest ? 'تمام، الوجهة محددة.' : 'اضغط على الخريطة لتحديد وجهتك.'} ${ds.length ? 'واختر سواق من ' + ds.length + ' سواق فاضي قريب.' : 'ما فيش سواقين فاضيين الحين، جرب بعد شوي.'}</p>`);
-  };
-  load(); timers.push(setInterval(load, 5000));
-}
-let dest = null, curD = null, cfg = { base: 3, per_km: 1.5, pct: 10 };
-SB.from('settings').select('*').single().then(({ data }) => { if (data) cfg = data; });
-map.on('click', e => {
-  if (rideId || !$('#t1').classList.contains('on')) return;
-  dest = e.latlng; put('dest', dest.lat, dest.lng, '#dc2626'); if (curD) pick(curD);
-});
-function est() { const k = km(me.lat, me.lng, dest.lat, dest.lng) * 1.3; return { k, f: Math.round((+cfg.base + cfg.per_km * k) * 10) / 10 }; }
-function pick(d) {
-  sel = d.id; curD = d; const dk = me ? km(me.lat, me.lng, d.lat, d.lng) : 0;
-  const head = `<b>${esc(d.name)}</b><p class="h">${esc(d.car)} • ${esc(d.plate)}${me ? ` • يبعد ${dk.toFixed(1)} كم (حوالي ${eta(dk)} دقيقة)` : ''}</p>`;
-  if (!dest || !me) return sheet(head + `<p class="h">اضغط على الخريطة لتحديد وجهتك، ويظهر السعر قبل الحجز</p><button onclick="sel=null;curD=null">رجوع</button>`);
-  const e = est();
-  sheet(head + `<p><b>${e.f} د.ل</b> <span class="h">• المسافة ${e.k.toFixed(1)} كم • الدفع كاش للسواق</span></p>
-<input id="cn" placeholder="اسمك" value="${esc(ls('n'))}"><input id="cp" type="tel" placeholder="رقم هاتفك" value="${esc(ls('p'))}">
-<button class="p" onclick="book('${d.id}')">احجز هذا السواق</button><button onclick="sel=null;curD=null">رجوع</button>`);
-}
-async function book(id) {
-  const n = $('#cn').value.trim(), p = $('#cp').value.trim();
-  if (!n || !p) return alert('اكتب اسمك ورقمك');
-  sv('n', n); sv('p', p);
-  const { data, error } = await SB.rpc('book_ride', { d: id, n, p, la: me.lat, lo: me.lng, dla: dest.lat, dlo: dest.lng });
-  if (error || !data) { sel = null; curD = null; return alert('السواق ما عادش متاح، اختر سواق ثاني'); }
-  rideId = data; track(id);
-}
-function track(did) {
-  clear(); put('me', me.lat, me.lng, '#2563eb'); put('dest', dest.lat, dest.lng, '#dc2626');
-  const tick = async () => {
-    const { data: r } = await SB.rpc('ride_info', { rid: rideId });
-    const x = r && r[0], s = x && x.status;
-    const { data: d } = await SB.from('drivers').select('name,car,plate,lat,lng').eq('id', did).single();
-    if (d && d.lat) put('d', d.lat, d.lng, '#128a5b');
-    if (s == 'done' || s == 'cancelled') {
-      clear();
-      sheet(`<b>${s == 'done' ? 'وصلت بالسلامة' : 'تم إلغاء الحجز'}</b>${s == 'done' ? `<p class="h">ادفع للسواق كاش: ${esc(x.fare)} د.ل</p>` : ''}<button class="p" onclick="cust()">رجوع للخريطة</button>`);
-      return;
-    }
-    const k = d && d.lat ? km(me.lat, me.lng, d.lat, d.lng) : 0;
-    sheet(`<b>${esc(d && d.name)}</b><p class="h">${esc(d && d.car)} • ${esc(d && d.plate)}</p>
-<p class="h">${s == 'arrived' ? 'السواق وصل' : `السواق جاي إليك • ${k.toFixed(1)} كم (حوالي ${eta(k)} دقيقة)`}</p>
-<p><b>${esc(x && x.fare)} د.ل</b> <span class="h">كاش للسواق</span></p>
-<a class="b" href="tel:${esc(x && x.dphone)}">اتصال بالسواق</a>${s == 'pending' ? `<button onclick="cancelR()">إلغاء الحجز</button>` : ''}`);
-  };
-  tick(); timers.push(setInterval(tick, 4000));
-}
-async function cancelR() { const { error } = await SB.rpc('cancel_ride', { rid: rideId }); if (error) alert(error.message); }
-
-/* ================= السواق ================= */
-let uid = null, prof = {}, wid = null, lastSend = 0, lastKey = '';
-function stopWatch() { if (wid != null) { navigator.geolocation.clearWatch(wid); wid = null; } }
-async function drv() {
-  tab(2); stopWatch(); clear(); rideId = null; lastKey = '';
-  const { data: { session } } = await SB.auth.getSession();
-  if (!session) return authUI();
-  uid = session.user.id;
-  const { data } = await SB.from('drivers').select('*').eq('id', uid).single();
-  if (!data) return authUI();
-  prof = data;
-  if (!prof.approved) return sheet(`<b>حسابك قيد المراجعة</b><p class="h">بعد الموافقة تقدر تبدأ الشغل.</p><button onclick="out()">خروج</button>`);
-  watch(); dtick(); timers.push(setInterval(dtick, 4000));
-}
-function authUI() {
-  sheet(`<b>دخول السواق</b>
-<input id="ap" type="tel" placeholder="رقم الهاتف"><input id="aw" type="password" placeholder="كلمة السر (6 أحرف على الأقل)">
-<button class="p" onclick="login()">دخول</button>
-<b>تسجيل جديد</b>
-<input id="an" placeholder="الاسم الكامل"><input id="ac" placeholder="نوع السيارة ولونها"><input id="al" placeholder="رقم اللوحة">
-<p class="h">صورة رخصة القيادة</p><input id="f1" type="file" accept="image/*">
-<p class="h">صورة السيارة</p><input id="f2" type="file" accept="image/*">
-<p class="h">صورة الهوية</p><input id="f3" type="file" accept="image/*">
-<button onclick="reg()">إرسال الطلب</button>`);
-}
-const em = p => String(p).replace(/\D/g, '') + '@taxi.app';
-async function login() {
-  const { error } = await SB.auth.signInWithPassword({ email: em($('#ap').value), password: $('#aw').value });
-  if (error) return alert('الرقم أو كلمة السر غلط'); drv();
-}
-async function reg() {
-  const p = $('#ap').value, w = $('#aw').value, n = $('#an').value.trim(), c = $('#ac').value.trim(), pl = $('#al').value.trim();
-  const fs = ['f1', 'f2', 'f3'].map(i => $('#' + i).files[0]);
-  if (!p || !n || !c || !pl || w.length < 6 || fs.some(f => !f)) return alert('كمل كل الخانات وارفع الصور الثلاثة');
-  const { data, error } = await SB.auth.signUp({ email: em(p), password: w });
-  if (error || !data.session) return alert('تعذر التسجيل: ' + (error ? error.message : 'عطل تأكيد الإيميل في Supabase'));
-  const id = data.user.id;
-  const { error: e2 } = await SB.from('drivers').insert({ id, name: n, phone: p, car: c, plate: pl });
-  if (e2) return alert(e2.message);
-  const names = ['license', 'car', 'id'];
-  for (let i = 0; i < 3; i++) {
-    const { error: e3 } = await SB.storage.from('docs').upload(`${id}/${names[i]}`, fs[i], { upsert: true, contentType: fs[i].type });
-    if (e3) return alert('فشل رفع صورة: ' + e3.message);
-  }
-  drv();
-}
-async function out() { await SB.auth.signOut(); drv(); }
-function watch() {
-  if (wid != null || !navigator.geolocation) return;
-  wid = navigator.geolocation.watchPosition(p => {
-    const { latitude: la, longitude: lo } = p.coords; put('me', la, lo, '#128a5b');
-    if (!(prof.available || prof.busy) || Date.now() - lastSend < 4000) return;
-    lastSend = Date.now();
-    SB.from('drivers').update({ lat: la, lng: lo, updated_at: new Date().toISOString() }).eq('id', uid).then(() => {});
-  }, null, { enableHighAccuracy: true });
-}
-async function dtick() {
-  const { data: t } = await SB.from('transactions').select('amount');
-  const bal = (t || []).reduce((a, x) => a + Number(x.amount), 0);
-  const { data: p } = await SB.from('drivers').select('available,busy').eq('id', uid).single();
-  prof = { ...prof, ...p };
-  const { data: rs } = await SB.from('rides').select('*').eq('driver_id', uid).in('status', ['pending', 'arrived']).limit(1);
-  const r = rs && rs[0], key = [bal, prof.available, r && r.id, r && r.status].join('|');
-  if (key == lastKey) return; lastKey = key;
-  if (r) {
-    put('c', r.clat, r.clng, '#2563eb'); put('x', r.dlat, r.dlng, '#dc2626'); map.setView([r.clat, r.clng], 15);
-    sheet(`<b>${esc(r.cname)}</b><p class="h">${r.status == 'arrived' ? 'وصلت للزبون' : 'زبون ينتظرك على الخريطة'}</p>
-<div class="row"><a class="b" href="tel:${esc(r.cphone)}">اتصال</a><a class="b" href="https://wa.me/${wa(r.cphone)}">واتساب</a></div>
-${r.status == 'pending' ? `<button class="p" onclick="setR('${r.id}','arrived')">وصلت للزبون</button>` : ''}
-<p><b>${esc(r.fare)} د.ل</b> <span class="h">حصّلها كاش من الزبون</span></p><button class="p" onclick="setR('${r.id}','done')">انتهت الرحلة</button>
-<button onclick="setR('${r.id}','cancelled')">إلغاء</button>`);
-  } else {
-    ['c', 'x'].forEach(k => { if (markers[k]) { markers[k].remove(); delete markers[k]; } });
-    sheet(`<b>رصيدك: ${bal.toFixed(2)} د.ل</b>
-<p class="h">${prof.available ? 'أنت ظاهر للزبائن الحين' : bal > 0 ? 'أنت مخفي عن الزبائن' : 'اشحن رصيدك باش تقدر تستقبل'}</p>
-<button class="p" onclick="tog(${!prof.available})">${prof.available ? 'وقف الاستقبال' : 'أنا فاضي، ابدأ الاستقبال'}</button>
-<button onclick="out()">خروج</button>`);
-  }
-}
-async function tog(a) {
-  if (!a) { await SB.from('drivers').update({ available: false }).eq('id', uid); lastKey = ''; return dtick(); }
-  navigator.geolocation.getCurrentPosition(async p => {
-    const { error } = await SB.from('drivers').update({ available: true, lat: p.coords.latitude, lng: p.coords.longitude, updated_at: new Date().toISOString() }).eq('id', uid);
-    if (error) alert('رصيدك لازم يكون أكبر من صفر');
-    lastKey = ''; dtick();
-  }, () => alert('فعل الموقع (GPS)'), { enableHighAccuracy: true });
-}
-async function setR(id, s) {
-  const { error } = await SB.rpc('set_ride', { rid: id, st: s });
-  if (error) return alert(error.message); lastKey = ''; dtick();
-}
-
-$('#t1').onclick = cust; $('#t2').onclick = drv;
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-cust();
+(async()=>{try{
+  const since=new Date(Date.now()-12e4).toISOString();
+  const q=g=>SB.from('drivers').select('id',{count:'exact',head:true}).eq('available',true).eq('gender',g).gt('updated_at',since);
+  const [m,f]=await Promise.all([q('male'),q('female')]);
+  if(m.error||f.error)throw 0;
+  $('#cm').textContent='👨 سائقون: '+(m.count||0);$('#cf').textContent='👩 سائقات: '+(f.count||0);
+}catch(e){document.querySelector('.live').style.display='none'}})();
 </script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
 </body>
 </html>

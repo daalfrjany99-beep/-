@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>احجز سيارة | بنغازي تاكسي</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b2a3a">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;600;700&family=Tajawal:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.9"></script>
+<script src="config.js"></script>
+<style>
+html,body{height:100%;overflow:hidden}
+#map{position:absolute;inset:0;z-index:0}
+#bar{position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);left:10px;right:10px;z-index:500;display:flex;gap:4px;background:var(--card);padding:4px;border-radius:16px;box-shadow:0 4px 18px #0b2a3a45;align-items:center}
+#bar a.home{padding:8px 12px;text-decoration:none;font-size:1.3rem}
+#bar button{flex:1;border:0;background:none;color:var(--mut)}
+#bar button.on{background:var(--fg);color:var(--ac)}
+#sheet{position:absolute;bottom:0;left:0;right:0;z-index:500;background:var(--card);padding:26px 16px calc(16px + env(safe-area-inset-bottom,0px));border-radius:22px 22px 0 0;box-shadow:0 -6px 22px #0b2a3a45;max-height:68%;overflow:auto;display:grid;gap:10px;align-content:start}
+#sheet::before{content:"";position:absolute;top:0;left:0;right:0;height:8px;background:repeating-conic-gradient(var(--fg) 0 25%,var(--ac) 0 50%) 0 0/16px 16px}
+@media(min-width:900px){
+  #map{right:420px}
+  #bar{right:430px;max-width:420px}
+  #sheet{top:0;bottom:0;right:0;left:auto;width:420px;max-height:none;border-radius:0;padding-top:30px}
+}
+a.b{display:block;text-align:center;padding:12px;border-radius:14px;border:1.5px solid var(--bd);color:var(--fg);text-decoration:none;font-weight:600}
+b{font-size:1.15rem;font-weight:700}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.chips button{padding:9px 4px;font-size:.9rem}
+.chips button.on{background:var(--fg);color:var(--ac);border-color:var(--fg)}
+.chips button.on.female{background:var(--f);color:#fff;border-color:var(--f)}
+.chips button.on.male{background:var(--m);color:#fff;border-color:var(--m)}
+.dc{text-align:right;display:grid;gap:2px;padding:12px 14px}
+.dc .t{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.dc.sel{border-color:var(--sea);box-shadow:0 0 0 2px var(--sea)}
+.res{display:grid;gap:4px}.res button{text-align:right;padding:9px 12px;font-size:.92rem}
+.note{background:#d6336c18;border:1px solid #d6336c55;border-radius:12px;padding:8px 12px;font-size:.9rem}
+.err{background:#d8432f18;border:1px solid #d8432f66;border-radius:12px;padding:10px 12px}
+.pin{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-size:22px;background:var(--ac);border:3px solid #0b2a3a;box-shadow:0 3px 10px #0007}
+.pin.f{background:#ffd0e1;border-color:var(--f)}
+.pin.me{width:20px;height:20px;background:#2f7bff;border:3px solid #fff;font-size:0;animation:pulse 2s infinite}
+.pin.dest{background:var(--red);border-color:#fff;font-size:20px}
+@keyframes pulse{0%{box-shadow:0 0 0 0 #2f7bff90}100%{box-shadow:0 0 0 24px #2f7bff00}}
+.stars{display:flex;gap:4px;justify-content:center}.stars button{width:auto;font-size:1.6rem;padding:4px 8px;border:0;background:none;color:var(--ac)}
+.stat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stat div{background:var(--bg);border-radius:12px;padding:8px 4px}.stat b{display:block;font-size:1.1rem}.stat span{font-size:.78rem;color:var(--mut)}
+.gsel{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.gsel button.on.female{background:var(--f);color:#fff;border-color:var(--f)}.gsel button.on.male{background:var(--m);color:#fff;border-color:var(--m)}
+label.h{font-size:.85rem;margin-top:2px}
+.fld{display:flex;gap:6px;align-items:center}.fld button{width:auto;padding:10px 12px}
+.est{background:#ffc40022;border:1px solid #ffc40088;border-radius:14px;padding:10px 14px}.est b{font-size:1.3rem}
+.dc .pr{font-weight:700;font-size:1.05rem;color:var(--sea)}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="bar"><a class="home" href="index.html" aria-label="الصفحة الرئيسية">🏠</a><button id="t1" class="on">أحتاج سيارة</button><button id="t2">أنا سائق</button></div>
+<div id="sheet"></div>
+<script src="common.js"></script>
+<script>
+const sheet = h => $('#sheet').innerHTML = h;
+const km = (a, b, c, d) => { const r = Math.PI / 180, x = (c - a) * r, y = (d - b) * r, h = Math.sin(x / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(y / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)) };
+const eta = k => Math.max(1, Math.round(k / 30 * 60));
+const beep = () => { try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(); o.connect(a.destination); o.frequency.value = 880; o.start(); setTimeout(() => { o.stop(); a.close() }, 350); navigator.vibrate && navigator.vibrate([200, 100, 200]) } catch (e) {} };
+
+const map = L.map('map', { zoomControl: false }).setView([32.1167, 20.0667], 13);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(map);
+L.control.zoom({ position: 'bottomleft' }).addTo(map);
+
+let me = null, markers = {}, timers = [], rideId = null, sel = null, dest = null, drivers = [], lastDErr = '';
+let cat = ['all', 'male', 'female'].includes(new URLSearchParams(location.search).get('cat')) ? new URLSearchParams(location.search).get('cat') : (ls('cat') || 'all');
+let cfg = { base: 3, per_km: 1.5, pct: 10, comfort_mult: 1.3, family_mult: 1.6 };
+let tgt = 'to', sr = { kind: 'to', list: [] }, so = 'near', fromTxt = '', toTxt = '', path = [], line = null, curRide = null, lastTrack = 0;
+SB.from('settings').select('*').single().then(({ data }) => { if (data) cfg = data; });
+
+const icon = k => L.divIcon({ className: '', html: `<div class="pin ${k}">${k == 'dest' ? '📍' : k == 'me' ? '' : '🚕'}</div>`, iconSize: k == 'me' ? [20, 20] : [40, 40], iconAnchor: k == 'me' ? [10, 10] : [20, 20] });
+function put(id, lat, lng, k) {
+  if (markers[id]) markers[id].setLatLng([lat, lng]); else markers[id] = L.marker([lat, lng], { icon: icon(k) }).addTo(map);
+  return markers[id];
+}
+function clear() { timers.forEach(clearInterval); timers = []; Object.values(markers).forEach(m => m.remove()); markers = {}; if (line) { line.remove(); line = null; } path = []; }
+function locate(cb) {
+  if (!navigator.geolocation) return alert('المتصفح لا يدعم تحديد الموقع');
+  navigator.geolocation.getCurrentPosition(p => {
+    me = { lat: p.coords.latitude, lng: p.coords.longitude };
+    put('me', me.lat, me.lng, 'me'); map.setView([me.lat, me.lng], 14); cb && cb();
+  }, () => alert('فعّل خدمة الموقع (GPS) من إعدادات المتصفح'), { enableHighAccuracy: true });
+}
+function tab(n) { $('#t1').classList.toggle('on', n == 1); $('#t2').classList.toggle('on', n == 2); }
+function shrink(f, max = 1280) {
+  return new Promise(res => {
+    const im = new Image(); im.onload = () => {
+      const s = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas');
+      c.width = im.width * s; c.height = im.height * s; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      c.toBlob(b => res(b || f), 'image/jpeg', .8);
+    }; im.onerror = () => res(f); im.src = URL.createObjectURL(f);
+  });
+}
+
+/* ================= الزبون ================= */
+function cust() {
+  tab(1); stopWatch(); clear(); rideId = null; sel = null; dest = null;
+  if (ls('ride')) resume().then(ok => ok || startIdle()); else startIdle();
+}
+function startIdle() { locate(); idle(); load(); timers.push(setInterval(load, 5000)); }
+async function resume() {
+  let s; try { s = JSON.parse(ls('ride')) } catch (e) {}
+  if (!s) return false;
+  const { data } = await SB.rpc('ride_info', { rid: s.id }), x = data && data[0];
+  if (!x || !['pending', 'arrived'].includes(x.status)) { sv('ride', ''); return false; }
+  me = s.me; dest = s.dest; rideId = s.id; track(s.did); return true;
+}
+const CL = { economy: 'اقتصادي', comfort: 'مريح', family: 'عائلي' };
+const mult = c => ({ economy: 1, comfort: +cfg.comfort_mult || 1.3, family: +cfg.family_mult || 1.6 })[c || 'economy'] || 1;
+const base = () => { const k = km(me.lat, me.lng, dest.lat, dest.lng) * 1.3; return { k, b: +cfg.base + cfg.per_km * k }; };
+const price = (d, e) => Math.round(e.b * mult(d.car_class) * 10) / 10;
+function idle() {
+  sel = null; Object.keys(markers).forEach(k => { if (k != 'me' && k != 'dest') { markers[k].remove(); delete markers[k]; } });
+  sheet(`<b>إلى أين تريد الذهاب؟</b>
+<div class="fld"><span>🟢</span><input id="qf" placeholder="من: موقعي الحالي" value="${esc(fromTxt)}" onfocus="tgt='from'" onkeydown="if(event.key=='Enter')search('from')"><button onclick="search('from')" aria-label="بحث">🔍</button><button onclick="useMe()" aria-label="موقعي الحالي">📍</button></div>
+<div class="fld"><span>🔴</span><input id="qt" placeholder="إلى: مثال ليتي، جامعة بنغازي" value="${esc(toTxt)}" onfocus="tgt='to'" onkeydown="if(event.key=='Enter')search('to')"><button onclick="search('to')" aria-label="بحث">🔍</button></div>
+<div id="res" class="res"></div>
+<p class="h">يمكنك أيضاً الضغط على الخريطة لتحديد نقطة الانطلاق (🟢) أو الوجهة (🔴).</p>
+<div id="est"></div>
+<div class="chips"><button class="${cat == 'all' ? 'on' : ''}" onclick="setCat('all')">الكل</button><button class="${cat == 'female' ? 'on female' : ''}" onclick="setCat('female')">👩 سائقات</button><button class="${cat == 'male' ? 'on male' : ''}" onclick="setCat('male')">👨 سائقون</button></div>
+${cat == 'female' ? '<div class="note">سائقات نساء فقط: خيار مريح للنساء والعائلات.</div>' : ''}
+<select id="so" onchange="so=this.value;renderList()"><option value="near" ${so == 'near' ? 'selected' : ''}>ترتيب: الأقرب</option><option value="cheap" ${so == 'cheap' ? 'selected' : ''}>ترتيب: الأرخص</option><option value="rated" ${so == 'rated' ? 'selected' : ''}>ترتيب: الأعلى تقييماً</option></select>
+<div id="dl" style="display:grid;gap:8px"></div>`);
+  renderEst(); renderList();
+}
+function setCat(c) { cat = c; sv('cat', c); idle(); }
+function useMe() { fromTxt = ''; const el = $('#qf'); if (el) el.value = ''; locate(() => { renderEst(); renderList(); }); }
+async function search(kind) {
+  const q = $(kind == 'from' ? '#qf' : '#qt').value.trim(); if (!q) return; tgt = kind;
+  $('#res').innerHTML = '<p class="h">جارٍ البحث…</p>';
+  try {
+    const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=5&accept-language=ar&countrycodes=ly&viewbox=19.85,32.25,20.35,31.95&q=' + encodeURIComponent(q + ' بنغازي'));
+    const j = await r.json(); sr = { kind, list: j };
+    $('#res').innerHTML = j.length ? j.map((x, i) => `<button onclick="setPtI(${i})">📍 ${esc(x.display_name.split('،').slice(0, 3).join('،'))}</button>`).join('') : '<p class="h">لا نتائج. جرّب اسماً آخر أو اضغط على الخريطة.</p>';
+  } catch (e) { $('#res').innerHTML = '<p class="h">تعذر البحث. اضغط على الخريطة لتحديد النقطة.</p>'; }
+}
+function setPtI(i) { const x = sr.list[i]; setPt(sr.kind, +x.lat, +x.lon, x.display_name.split('،')[0]); const r = $('#res'); if (r) r.innerHTML = ''; }
+function setPt(kind, la, lo, nm) {
+  const t = nm || 'نقطة على الخريطة';
+  if (kind == 'from') { me = { lat: la, lng: lo }; put('me', la, lo, 'me'); fromTxt = t; const el = $('#qf'); if (el) el.value = t; }
+  else { dest = { lat: la, lng: lo }; put('dest', la, lo, 'dest'); toTxt = t; const el = $('#qt'); if (el) el.value = t; }
+  if (me && dest) map.fitBounds([[me.lat, me.lng], [dest.lat, dest.lng]], { padding: [70, 70] }); else map.setView([la, lo], 15);
+  if (sel) pick(sel); else { renderEst(); renderList(); }
+}
+map.on('click', e => { if (rideId || !$('#t1').classList.contains('on')) return; setPt(tgt, e.latlng.lat, e.latlng.lng); });
+
+async function load() {
+  if (rideId) return;
+  const { data, error } = await SB.from('drivers').select('id,name,car,plate,lat,lng,gender,car_class,rating_sum,rating_cnt,rides_done').eq('available', true).gt('updated_at', new Date(Date.now() - 12e4).toISOString());
+  lastDErr = error ? msg(error) : ''; drivers = data || [];
+  const ids = new Set(drivers.map(d => d.id));
+  for (const k in markers) if (k != 'me' && k != 'dest' && !ids.has(k)) { markers[k].remove(); delete markers[k]; }
+  drivers.forEach(d => put(d.id, d.lat, d.lng, d.gender == 'female' ? 'f' : 'm').off('click').on('click', () => pick(d.id)));
+  if (!sel) { renderEst(); renderList(); }
+}
+function renderEst() {
+  const el = $('#est'); if (!el) return;
+  if (!me || !dest) return el.innerHTML = '';
+  const e = base(), live = drivers.filter(d => cat == 'all' || d.gender == cat);
+  const cls = live.length ? [...new Set(live.map(d => d.car_class || 'economy'))] : ['economy', 'comfort', 'family'];
+  const ps = cls.map(c => Math.round(e.b * mult(c) * 10) / 10), lo = Math.min(...ps), hi = Math.max(...ps);
+  el.innerHTML = `<div class="est"><b>${lo == hi ? lo : 'من ' + lo + ' إلى ' + hi} د.ل</b> <span class="h">• ${e.k.toFixed(1)} كم • حوالي ${eta(e.k)} دقيقة</span>
+<p class="h" style="margin:4px 0 0">${['economy', 'comfort', 'family'].map(c => CL[c] + ' ' + Math.round(e.b * mult(c) * 10) / 10).join(' • ')} د.ل</p>
+<p class="h" style="margin:2px 0 0;font-size:.8rem">${live.length ? 'النطاق حسب السائقين المتاحين الآن' : 'لا سائقين متاحين الآن، هذه أسعار الفئات'}</p></div>`;
+}
+function renderList() {
+  const el = $('#dl'); if (!el) return;
+  if (lastDErr) return el.innerHTML = `<div class="err">${esc(lastDErr)}</div>`;
+  const ds = drivers.filter(d => cat == 'all' || d.gender == cat), dist = d => me ? km(me.lat, me.lng, d.lat, d.lng) : 0, avg = d => d.rating_cnt ? d.rating_sum / d.rating_cnt : 0;
+  ds.sort((a, b) => so == 'cheap' ? (mult(a.car_class) - mult(b.car_class)) || (dist(a) - dist(b)) : so == 'rated' ? avg(b) - avg(a) : dist(a) - dist(b));
+  const e = me && dest ? base() : null;
+  el.innerHTML = ds.length ? ds.map(d => { const k = me ? dist(d) : null; return `<button class="dc" onclick="pick('${d.id}')">
+<span class="t"><b>${esc(d.name)} <span class="badge ${d.gender}">${GL(d.gender)}</span></b>${e ? `<span class="pr">${price(d, e)} د.ل</span>` : ''}</span>
+<span class="h">${esc(d.car)} • ${esc(d.plate)} • فئة ${CL[d.car_class || 'economy']}</span>
+<span class="h">${stars(d.rating_sum, d.rating_cnt)} • ${d.rides_done} رحلة${k != null ? ` • ${k.toFixed(1)} كم (${eta(k)} د)` : ''}</span></button>`; }).join('')
+    : `<p class="h">لا يوجد ${cat == 'female' ? 'سائقات' : 'سائقون'} متاحون الآن. جرّب بعد قليل${cat != 'all' ? ' أو اختر «الكل»' : ''}.</p>`;
+}
+function pick(id) {
+  const d = drivers.find(x => x.id == id); if (!d) return idle();
+  sel = id; const dk = me ? km(me.lat, me.lng, d.lat, d.lng) : 0;
+  const head = `<b>${esc(d.name)} <span class="badge ${d.gender}">${GL(d.gender)}</span></b><p class="h">${esc(d.car)} • ${esc(d.plate)} • فئة ${CL[d.car_class || 'economy']} • ${stars(d.rating_sum, d.rating_cnt)}${me ? ` • يبعد ${dk.toFixed(1)} كم (حوالي ${eta(dk)} دقيقة)` : ''}</p>`;
+  if (!dest || !me) return sheet(head + `<p class="h">${!me ? 'فعّل الموقع (GPS) أو حدّد نقطة الانطلاق. ' : ''}${!dest ? 'حدّد وجهتك ليظهر السعر.' : ''}</p><button onclick="idle()">رجوع</button>`);
+  const e = base();
+  sheet(head + `<p><b style="font-size:1.5rem">${price(d, e)} د.ل</b> <span class="h">• ${e.k.toFixed(1)} كم • الدفع نقداً للسائق</span></p>
+<input id="cn" placeholder="اسمك" value="${esc(ls('n'))}"><input id="cp" type="tel" placeholder="رقم هاتفك" value="${esc(ls('p'))}">
+<button class="p" onclick="book('${d.id}')">تأكيد الحجز</button><button onclick="idle()">رجوع</button>`);
+}
+async function book(id) {
+  const n = $('#cn').value.trim(), p = phone($('#cp').value);
+  if (!n || !okPhone(p)) return alert('اكتب اسمك ورقم هاتف صحيحاً');
+  sv('n', n); sv('p', p);
+  const { data, error } = await SB.rpc('book_ride', { d: id, n, p, la: me.lat, lo: me.lng, dla: dest.lat, dlo: dest.lng });
+  if (error || !data) { alert('لم يعد السائق متاحاً، اختر سائقاً آخر'); return idle(); }
+  rideId = data; sv('ride', JSON.stringify({ id: data, did: id, me, dest })); track(id);
+}
+function track(did) {
+  clear(); put('me', me.lat, me.lng, 'me'); put('dest', dest.lat, dest.lng, 'dest');
+  const tick = async () => {
+    const { data: r } = await SB.rpc('ride_info', { rid: rideId }), x = r && r[0], s = x && x.status;
+    const { data: d } = await SB.from('drivers').select('name,car,plate,lat,lng,gender').eq('id', did).single();
+    if (d && d.lat) {
+      put('d', d.lat, d.lng, d.gender == 'female' ? 'f' : 'm');
+      const l = path[path.length - 1]; if (!l || l[0] != d.lat || l[1] != d.lng) path.push([d.lat, d.lng]);
+      if (line) line.setLatLngs(path); else line = L.polyline(path, { color: '#0e7c86', weight: 4, opacity: .85, dashArray: '6 6' }).addTo(map);
+    }
+    if (s == 'done' || s == 'cancelled') {
+      clear(); sv('ride', '');
+      return sheet(`<b>${s == 'done' ? '🎉 وصلت بالسلامة' : 'تم إلغاء الحجز'}</b>${s == 'done' ? `<p class="h">ادفع للسائق نقداً: <b>${esc(x.fare)} د.ل</b></p>
+<div id="rate"><p class="h" style="text-align:center">كيف كانت رحلتك؟</p><div class="stars">${[1, 2, 3, 4, 5].map(i => `<button onclick="rate(${i})" aria-label="${i} نجوم">★</button>`).join('')}</div></div>` : ''}
+<button class="p" onclick="cust()">رجوع للخريطة</button>`);
+    }
+    const k = d && d.lat ? km(me.lat, me.lng, d.lat, d.lng) : 0;
+    sheet(`<b>${esc(d && d.name)}</b><p class="h">${esc(d && d.car)} • ${esc(d && d.plate)}</p>
+<p>${s == 'arrived' ? '✅ السائق وصل إليك' : `🚕 السائق في الطريق • ${k.toFixed(1)} كم (حوالي ${eta(k)} دقيقة)`}</p>
+<p><b style="font-size:1.4rem">${esc(x && x.fare)} د.ل</b> <span class="h">نقداً للسائق</span></p>
+<div class="row"><a class="b" href="tel:${esc(x && x.dphone)}">📞 اتصال</a><a class="b" href="https://wa.me/${wa(x && x.dphone)}">واتساب</a></div>
+${s == 'pending' ? `<button onclick="cancelR()">إلغاء الحجز</button>` : ''}`);
+  };
+  tick(); timers.push(setInterval(tick, 4000));
+}
+async function rate(n) {
+  const { error } = await SB.rpc('rate_ride', { rid: rideId, s: n });
+  $('#rate').innerHTML = error ? `<p class="h">${esc(msg(error))}</p>` : '<p style="text-align:center"><b>شكراً لتقييمك ⭐</b></p>';
+}
+async function cancelR() { const { error } = await SB.rpc('cancel_ride', { rid: rideId }); if (error) alert(error.message); }
+
+/* ================= السائق ================= */
+let uid = null, prof = {}, wid = null, lastSend = 0, lastKey = '', gsel = 'male';
+function stopWatch() { if (wid != null) { navigator.geolocation.clearWatch(wid); wid = null; } }
+async function drv() {
+  tab(2); stopWatch(); clear(); rideId = null; lastKey = '';
+  const { data: { session } } = await SB.auth.getSession();
+  if (!session) return authUI('login');
+  uid = session.user.id;
+  const { data } = await SB.from('drivers').select('*').eq('id', uid).single();
+  if (!data) return authUI('reg');
+  prof = data;
+  if (!prof.approved) return sheet(`<b>حسابك قيد المراجعة ⏳</b><p class="h">نراجع رخصتك وهويتك وصورة سيارتك. ستتمكن من العمل بعد الموافقة.</p><button onclick="drv()">تحديث</button><button onclick="out()">خروج</button>`);
+  watch(); dtick(); timers.push(setInterval(dtick, 4000));
+}
+function authUI(mode) {
+  if (mode == 'login') return sheet(`<b>دخول السائقين</b><p class="h">أدخل رقم هاتفك وكلمة السر.</p>
+<input id="ap" type="tel" placeholder="رقم الهاتف" autocomplete="username"><input id="aw" type="password" placeholder="كلمة السر" autocomplete="current-password" onkeydown="if(event.key=='Enter')login()">
+<button class="p" onclick="login()">دخول</button><button onclick="authUI('reg')">ليس لدي حساب، تسجيل جديد</button>`);
+  sheet(`<b>تسجيل سائق جديد</b>
+<label class="h">التصنيف</label>
+<div class="gsel"><button id="gm" class="on male" onclick="setG('male')">👨 سائق</button><button id="gf" onclick="setG('female')">👩 سائقة</button></div>
+<input id="an" placeholder="الاسم الكامل"><input id="ap" type="tel" placeholder="رقم الهاتف"><input id="aw" type="password" placeholder="كلمة السر (8 أحرف: حروف وأرقام)" autocomplete="new-password">
+<input id="ac" placeholder="نوع السيارة ولونها"><input id="al" placeholder="رقم اللوحة">
+<label class="h">فئة السيارة (تحدد سعر رحلاتك)</label><select id="ak"><option value="economy">اقتصادي: سيارة عادية</option><option value="comfort">مريح: حديثة ومكيّفة</option><option value="family">عائلي: 6 ركاب فأكثر</option></select>
+<label class="h">صورة رخصة القيادة</label><input id="f1" type="file" accept="image/*">
+<label class="h">صورة السيارة</label><input id="f2" type="file" accept="image/*">
+<label class="h">صورة الهوية</label><input id="f3" type="file" accept="image/*">
+<button class="p" id="rb" onclick="reg()">إرسال الطلب</button><button onclick="authUI('login')">لدي حساب، دخول</button>`);
+  gsel = 'male';
+}
+function setG(g) { gsel = g; $('#gm').className = g == 'male' ? 'on male' : ''; $('#gf').className = g == 'female' ? 'on female' : ''; }
+async function login() {
+  const p = $('#ap').value; if (!okPhone(p)) return alert('اكتب رقم هاتف صحيحاً');
+  const { error } = await SB.auth.signInWithPassword({ email: em(p), password: $('#aw').value });
+  if (error) return alert(msg(error)); drv();
+}
+async function reg() {
+  const p = phone($('#ap').value), w = $('#aw').value, n = $('#an').value.trim(), c = $('#ac').value.trim(), pl = $('#al').value.trim();
+  const fs = ['f1', 'f2', 'f3'].map(i => $('#' + i).files[0]);
+  if (!n || !c || !pl || fs.some(f => !f)) return alert('أكمل كل الخانات وارفع الصور الثلاث');
+  if (!okPhone(p)) return alert('اكتب رقم هاتف صحيحاً (أرقام فقط)');
+  if (w.length < 8 || !/\d/.test(w) || !/\D/.test(w)) return alert('كلمة السر 8 أحرف على الأقل وتجمع حروفاً وأرقاماً');
+  const b = $('#rb'); b.disabled = true; b.textContent = 'جارٍ الإرسال…';
+  const fail = t => { b.disabled = false; b.textContent = 'إرسال الطلب'; alert(t); };
+  let { data, error } = await SB.auth.signUp({ email: em(p), password: w });
+  if (error && /already registered/i.test(error.message)) ({ data, error } = await SB.auth.signInWithPassword({ email: em(p), password: w }));
+  if (error || !data.session) return fail(error ? msg(error) : 'فعّل خيار تعطيل Confirm email في Supabase');
+  const id = data.user.id;
+  const { error: e2 } = await SB.from('drivers').insert({ id, name: n, phone: p, car: c, plate: pl, gender: gsel, car_class: $('#ak').value });
+  if (e2) return fail(msg(e2));
+  const names = ['license', 'car', 'id'];
+  for (let i = 0; i < 3; i++) {
+    const { error: e3 } = await SB.storage.from('docs').upload(`${id}/${names[i]}`, await shrink(fs[i]), { upsert: true, contentType: 'image/jpeg' });
+    if (e3) return fail('فشل رفع صورة: ' + e3.message);
+  }
+  drv();
+}
+async function out() { await SB.auth.signOut(); drv(); }
+function watch() {
+  if (wid != null || !navigator.geolocation) return;
+  wid = navigator.geolocation.watchPosition(p => {
+    const { latitude: la, longitude: lo } = p.coords; put('me', la, lo, 'me');
+    if (!(prof.available || prof.busy) || Date.now() - lastSend < 4000) return;
+    lastSend = Date.now();
+    SB.from('drivers').update({ lat: la, lng: lo, updated_at: new Date().toISOString() }).eq('id', uid).then(() => {});
+    if (curRide && Date.now() - lastTrack > 8000) { lastTrack = Date.now(); SB.from('driver_track').insert({ driver_id: uid, ride_id: curRide, lat: la, lng: lo }).then(() => {}); }
+  }, null, { enableHighAccuracy: true });
+}
+async function dtick() {
+  const { data: t } = await SB.from('transactions').select('amount,kind,note,created_at').order('created_at', { ascending: false });
+  const bal = (t || []).reduce((a, x) => a + Number(x.amount), 0);
+  const { data: p } = await SB.from('drivers').select('available,busy,rating_sum,rating_cnt,rides_done').eq('id', uid).single();
+  prof = { ...prof, ...p };
+  const { data: rs } = await SB.from('rides').select('*').eq('driver_id', uid).in('status', ['pending', 'arrived']).limit(1);
+  const r = rs && rs[0]; curRide = r ? r.id : null; const key = [bal, prof.available, prof.rides_done, r && r.id, r && r.status].join('|');
+  if (key == lastKey) return;
+  if (r && !lastKey.includes(r.id)) beep();
+  lastKey = key;
+  if (r) {
+    put('c', r.clat, r.clng, 'me'); put('x', r.dlat, r.dlng, 'dest'); map.setView([r.clat, r.clng], 15);
+    sheet(`<b>🔔 ${esc(r.cname)}</b><p class="h">${r.status == 'arrived' ? 'وصلت إلى الزبون' : 'زبون ينتظرك على الخريطة'}</p>
+<div class="row"><a class="b" href="tel:${esc(r.cphone)}">📞 اتصال</a><a class="b" href="https://wa.me/${wa(r.cphone)}">واتساب</a></div>
+${r.status == 'pending' ? `<button class="p" onclick="setR('${r.id}','arrived')">وصلت إلى الزبون</button>` : ''}
+<p><b style="font-size:1.4rem">${esc(r.fare)} د.ل</b> <span class="h">حصّلها نقداً من الزبون</span></p>
+<button class="p" onclick="setR('${r.id}','done')">انتهت الرحلة</button><button onclick="setR('${r.id}','cancelled')">إلغاء</button>`);
+  } else {
+    ['c', 'x'].forEach(k => { if (markers[k]) { markers[k].remove(); delete markers[k]; } });
+    const { data: hs } = await SB.from('rides').select('cname,fare,status,created_at').eq('driver_id', uid).eq('status', 'done').order('created_at', { ascending: false }).limit(5);
+    sheet(`<b>أهلاً ${esc(prof.name)} <span class="badge ${prof.gender}">${GL(prof.gender)}</span></b>
+<div class="stat"><div><b>${bal.toFixed(2)}</b><span>الرصيد (د.ل)</span></div><div><b>${prof.rides_done || 0}</b><span>رحلة</span></div><div><b>${stars(prof.rating_sum, prof.rating_cnt)}</b><span>التقييم</span></div></div>
+<p class="h">${prof.available ? '🟢 أنت ظاهر للزبائن الآن' : bal > 0 ? '⚪ أنت مخفي عن الزبائن' : '⚠️ اشحن رصيدك لتستقبل الطلبات'}</p>
+<button class="p" onclick="tog(${!prof.available})">${prof.available ? 'إيقاف الاستقبال' : 'أنا متاح، ابدأ الاستقبال'}</button>
+${bal < 20 ? '<div class="note">⚠️ رصيدك منخفض. العمولة (20% من الأجرة) تُخصم من رصيدك عند كل حجز، فاشحن رصيدك عند الإدارة لتستمر في استقبال الطلبات.</div>' : ''}
+${t && t.length ? `<b style="font-size:1rem">كشف الحساب</b>${t.slice(0, 6).map(x => `<p class="h" style="margin:0">${{ topup: '➕ شحن', commission: '➖ عمولة', refund: '↩️ استرجاع عمولة', adjust: '✏️ تعديل' }[x.kind] || x.kind} ${Number(x.amount) > 0 ? '+' : ''}${Number(x.amount).toFixed(2)} د.ل${x.note ? ' • ' + esc(x.note) : ''} • ${new Date(x.created_at).toLocaleDateString('ar-LY')}</p>`).join('')}` : ''}
+${hs && hs.length ? `<b style="font-size:1rem">آخر الرحلات</b>${hs.map(h => `<p class="h" style="margin:0">• ${esc(h.cname)} — ${esc(h.fare)} د.ل — ${new Date(h.created_at).toLocaleDateString('ar-LY')}</p>`).join('')}` : ''}
+<button onclick="out()">تسجيل الخروج</button>`);
+  }
+}
+async function tog(a) {
+  if (!a) { await SB.from('drivers').update({ available: false }).eq('id', uid); lastKey = ''; return dtick(); }
+  navigator.geolocation.getCurrentPosition(async p => {
+    const { error } = await SB.from('drivers').update({ available: true, lat: p.coords.latitude, lng: p.coords.longitude, updated_at: new Date().toISOString() }).eq('id', uid);
+    if (error) alert('يجب أن يكون رصيدك أكبر من صفر');
+    lastKey = ''; dtick();
+  }, () => alert('فعّل الموقع (GPS)'), { enableHighAccuracy: true });
+}
+async function setR(id, s) {
+  const { error } = await SB.rpc('set_ride', { rid: id, st: s });
+  if (error) return alert(error.message); lastKey = ''; dtick();
+}
+
+$('#t1').onclick = cust; $('#t2').onclick = drv;
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+location.hash == '#driver' ? drv() : cust();
+</script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+-- شغّل هذا الملف بعد setup3.sql
+-- يضيف: فئات السيارات (اقتصادي/مريح/عائلي) والتسعير حسب الفئة، وتسجيل مسار حركة السائق لمراقبة الإدارة
+
+alter table drivers add column if not exists car_class text not null default 'economy' check (car_class in ('economy','comfort','family'));
+grant insert(car_class) on drivers to authenticated;
+grant select(car_class) on drivers to anon;
+
+alter table settings add column if not exists comfort_mult numeric not null default 1.3;
+alter table settings add column if not exists family_mult numeric not null default 1.6;
+
+-- الحجز: السعر يُحسب حسب فئة سيارة السائق
+create or replace function book_ride(d uuid, n text, p text, la double precision, lo double precision, dla double precision, dlo double precision)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare s settings; k numeric; m numeric; cc text; v_fare numeric; v_com numeric; bal numeric; r uuid;
+begin
+  select * into s from settings;
+  select car_class into cc from drivers where id = d;
+  m := case cc when 'comfort' then s.comfort_mult when 'family' then s.family_mult else 1 end;
+  k := round((12742*asin(sqrt(power(sin(radians(dla-la)/2),2)+cos(radians(la))*cos(radians(dla))*power(sin(radians(dlo-lo)/2),2)))*1.3)::numeric,1);
+  v_fare := round((s.base + s.per_km*k) * m, 1);
+  v_com := round(v_fare*s.pct/100, 2);
+  select coalesce(sum(amount),0) into bal from transactions where driver_id = d;
+  if bal < v_com then return null; end if;
+  update drivers set available = false, busy = true where id = d and approved and available;
+  if not found then return null; end if;
+  insert into rides(driver_id,cname,cphone,clat,clng,dlat,dlng,dist_km,fare,commission)
+    values (d, left(n,60), left(p,20), la, lo, dla, dlo, k, v_fare, v_com) returning id into r;
+  insert into transactions(driver_id,amount,kind) values (d, -v_com, 'commission');
+  return r;
+end $$;
+
+create or replace function admin_settings(b numeric, k numeric, p numeric, cm numeric, fm numeric) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not is_admin() then raise exception 'للإدارة فقط'; end if;
+  update settings set base = b, per_km = k, pct = p, comfort_mult = cm, family_mult = fm;
+end $$;
+grant execute on function admin_settings(numeric,numeric,numeric,numeric,numeric) to authenticated;
+
+-- مسار حركة السائق أثناء الرحلة (يراه المدير فقط)
+create table if not exists driver_track(
+  id bigserial primary key,
+  driver_id uuid not null references drivers on delete cascade,
+  ride_id uuid references rides on delete set null,
+  lat double precision not null, lng double precision not null,
+  at timestamptz not null default now());
+create index if not exists driver_track_ride on driver_track(ride_id, at);
+alter table driver_track enable row level security;
+revoke all on driver_track from anon, authenticated;
+grant insert(driver_id, ride_id, lat, lng) on driver_track to authenticated;
+grant select on driver_track to authenticated;
+grant usage on sequence driver_track_id_seq to authenticated;
+create policy tr_ins on driver_track for insert to authenticated with check (driver_id = auth.uid());
+create policy tr_adm on driver_track for select to authenticated using (is_admin());

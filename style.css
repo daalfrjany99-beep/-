@@ -1,0 +1,17 @@
+:root{--bg:#f4f7f8;--card:#fff;--fg:#0b2a3a;--mut:#5d7580;--ac:#ffc400;--sea:#0e7c86;--bd:#d3dee2;--red:#d8432f;--f:#d6336c;--m:#1c7ed6}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1a22;--card:#15262f;--fg:#eaf3f6;--mut:#93abb5;--bd:#2a4350}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:"Readex Pro",Tajawal,system-ui,sans-serif;background:var(--bg);color:var(--fg);line-height:1.8;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:var(--fg);padding:12px 14px;border-radius:14px;border:1.5px solid var(--bd);background:var(--card);width:100%}
+button{font-weight:600;cursor:pointer;transition:transform .15s}
+button:active{transform:scale(.98)}
+button.p,.btn-p{background:var(--ac);color:#0b2a3a;border:0;font-weight:700}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--sea);outline-offset:2px}
+.btn{display:inline-block;text-align:center;padding:13px 26px;border-radius:14px;text-decoration:none;font-weight:700;color:var(--fg);border:1.5px solid var(--bd);background:var(--card)}
+.btn-p{background:var(--ac);color:#0b2a3a;border:0}
+.h{margin:0;color:var(--mut)}
+.badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:.78rem;font-weight:700;color:#fff}
+.badge.female{background:var(--f)}.badge.male{background:var(--m)}
+.strip{height:10px;background:repeating-conic-gradient(#0b2a3a 0 25%,var(--ac) 0 50%) 0 0/20px 20px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
