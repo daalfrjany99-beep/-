@@ -70,7 +70,7 @@ footer a{color:var(--ac);text-decoration:none}
 </style>
 </head>
 <body>
-<nav><div class="wrap"><b>🚕 بنغازي تاكسي</b><div><a class="l" href="#cats">التصنيفات</a><a class="l" href="#how">كيف يعمل</a><a class="l" href="#drivers">انضم كسائق</a><a class="l" data-tel href="#" style="display:none">📞 اتصل</a><a class="btn btn-p" href="app.html">احجز الآن</a></div></div></nav>
+<nav><div class="wrap"><b>🚕 بنغازي تاكسي</b><div><a class="l" href="#cats">التصنيفات</a><a class="l" href="#how">كيف يعمل</a><a class="l" href="#drivers">انضم كسائق</a><a class="l" data-mail href="#" style="display:none">✉️ تواصل</a><a class="btn btn-p" href="app.html">احجز الآن</a></div></div></nav>
 <div class="strip"></div>
 
 <header class="hero"><div class="wrap">
@@ -119,7 +119,7 @@ footer a{color:var(--ac);text-decoration:none}
 <section id="drivers"><div class="wrap"><div class="join">
   <div><h2>انضم كسائق أو سائقة</h2><p style="margin:0;color:#cfe3ea">ابدأ بتحقيق دخل من سيارتك، وأنت من يحدد أوقات عمله.</p>
     <ul><li>تسجّل من المتصفح وترفع صور الرخصة والسيارة والهوية</li><li>عمولة 20% من كل رحلة، تُخصم تلقائياً من رصيدك المسبق</li><li>الزبون يدفع لك الأجرة كاملة نقداً، فلا انتظار</li><li>تُرجَع العمولة إذا ألغى الزبون قبل وصولك أو كان الحجز وهمياً</li><li>تصنيف مستقل للسائقات النساء</li></ul>
-    <p style="margin:10px 0 0;color:#cfe3ea">لشحن الرصيد أو أي استفسار: <a data-wa href="#" style="color:#fff;font-weight:700">تواصل معنا على واتساب</a></p></div>
+    <p style="margin:10px 0 0;color:#cfe3ea">لشحن الرصيد أو أي استفسار: <a data-mail href="#" style="color:#fff;font-weight:700">راسلنا على البريد</a></p></div>
   <div style="display:grid;gap:10px"><a class="btn btn-p" href="app.html#driver">سجّل الآن</a><a class="btn" style="background:#ffffff14;color:#fff;border-color:#ffffff40" href="app.html#driver">لدي حساب، دخول</a></div>
 </div></div></section>
 
@@ -136,17 +136,16 @@ footer a{color:var(--ac);text-decoration:none}
   <details><summary>كيف أُثبّت التطبيق؟</summary><p>افتح الموقع في Chrome ثم اختر «إضافة إلى الشاشة الرئيسية».</p></details>
 </div></section>
 
-<footer><b style="color:#fff">🚕 بنغازي تاكسي</b><br>بنغازي، ليبيا · <a href="app.html">احجز الآن</a> · <a href="app.html#driver">دخول السائقين</a> · <a href="privacy.html">الخصوصية</a> · <a href="terms.html">الشروط</a><br><div class="ftc"><a data-tel href="#" style="display:none">📞 اتصال</a><a data-wa href="#" style="display:none">💬 واتساب</a></div>
+<footer><b style="color:#fff">🚕 بنغازي تاكسي</b><br>بنغازي، ليبيا · <a href="app.html">احجز الآن</a> · <a href="app.html#driver">دخول السائقين</a> · <a href="privacy.html">الخصوصية</a> · <a href="terms.html">الشروط</a><br><div class="ftc"><a data-mail href="#" style="display:none">✉️ daalfrjany99@gmail.com</a></div>
 خدمة حجز سيارات الأجرة داخل مدينة بنغازي<br>خرائط © مساهمو OpenStreetMap</footer>
-<a class="wa-fab" data-wa href="#" target="_blank" rel="noopener">💬 واتساب</a>
+<a class="wa-fab" data-mail href="#">✉️ راسلنا</a>
 
 <script src="common.js"></script>
 <script>
 (()=>{const c=typeof CONTACT!=='undefined'?CONTACT:'';
- if(typeof okPhone==='function'&&okPhone(c)){
-  const m=encodeURIComponent('السلام عليكم، أريد الاستفسار عن بنغازي تاكسي');
-  document.querySelectorAll('[data-wa]').forEach(a=>{a.href='https://wa.me/'+wa(c)+'?text='+m;a.target='_blank';a.rel='noopener';a.style.display='';a.classList.add('on')});
-  document.querySelectorAll('[data-tel]').forEach(a=>{a.href='tel:'+phone(c);a.style.display=''});
+ if(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c)){
+  const h='mailto:'+c+'?subject='+encodeURIComponent('استفسار عن بنغازي تاكسي');
+  document.querySelectorAll('[data-mail]').forEach(a=>{a.href=h;a.style.display='';a.classList.add('on')});
  }
 })();
 (async()=>{try{
@@ -155,7 +154,7 @@ footer a{color:var(--ac);text-decoration:none}
     $('#gof').textContent='سائقات قريباً، سجّلي اهتمامك ←';
     $('#catf').classList.add('soon');
     const c=typeof CONTACT!=='undefined'?CONTACT:'';
-    if(okPhone(c))$('#catf').href='https://wa.me/'+wa(c)+'?text='+encodeURIComponent('السلام عليكم، أريد التسجيل في قائمة انتظار سائقات بنغازي تاكسي');
+    if(/@/.test(c))$('#catf').href='mailto:'+c+'?subject='+encodeURIComponent('تسجيل اهتمام: سائقات بنغازي تاكسي');
   }
 }catch(e){}})();
 </script>
