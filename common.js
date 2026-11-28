@@ -13,10 +13,9 @@ const GL = g => g === 'female' ? 'سائقة' : 'سائق';
 const stars = (s, c) => c ? '★ ' + (s / c).toFixed(1) + ' (' + c + ')' : 'جديد';
 const msg = e => {
   const m = (e && e.message) || String(e);
-  if (/already registered/i.test(m)) return 'هذا الرقم مسجّل من قبل، استخدم تسجيل الدخول';
-  if (/invalid login/i.test(m)) return 'الرقم أو كلمة السر غير صحيحة';
-  if (/list_drivers/i.test(m)) return 'قاعدة البيانات تحتاج تحديثاً: شغّل ملف setup7.sql في Supabase';
-  if (/column|schema cache|does not exist/i.test(m)) return 'قاعدة البيانات تحتاج تحديثاً: شغّل ملف setup3.sql في Supabase';
+  // رسالة موحّدة حتى لا يُكشف هل الرقم مسجّل أم لا
+  if (/already registered|invalid login/i.test(m)) return 'الرقم أو كلمة السر غير صحيحة (إن كان لديك حساب فاستخدم تسجيل الدخول)';
+  if (/permission denied|list_drivers|ride_info|ride_live|schema cache|could not find the function|does not exist/i.test(m)) return 'قاعدة البيانات تحتاج تحديثاً: شغّل ملف database.sql في Supabase';
   if (/rate limit/i.test(m)) return 'محاولات كثيرة، انتظر قليلاً ثم أعد المحاولة';
   return m;
 };

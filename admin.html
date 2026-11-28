@@ -61,7 +61,7 @@ async function out() { clearInterval(liveT); amap = null; await SB.auth.signOut(
 
 async function load() {
   const [a, b, c, d] = await Promise.all([
-    SB.from('drivers').select('*').order('approved'),
+    SB.rpc('admin_drivers'),
     SB.from('transactions').select('driver_id,amount,kind,created_at'),
     SB.from('rides').select('*').order('created_at', { ascending: false }).limit(40),
     SB.from('settings').select('*').single()
@@ -69,7 +69,8 @@ async function load() {
   if (a.error) return app(`<main><p class="c">${esc(msg(a.error))}</p></main>`);
   ds = a.data || []; bal = {}; let earn = 0, eDay = 0, eMon = 0; const now = new Date();
   (b.data || []).forEach(t => { bal[t.driver_id] = (bal[t.driver_id] || 0) + Number(t.amount); if (t.kind == 'commission' || t.kind == 'refund') { const v = -Number(t.amount), c = new Date(t.created_at); earn += v; if (c.getFullYear() == now.getFullYear() && c.getMonth() == now.getMonth()) { eMon += v; if (c.getDate() == now.getDate()) eDay += v; } } });
-  const rs = c.data || [], st = d.data || { base: 3, per_km: 1.5, pct: 10 };
+  const rs = c.data || [], st = d.data || { base: 3, per_km: 1.5, pct: 20 };
+  const CR = { noshow: 'السائق أبلغ: الزبون لا يرد', driver: 'ألغاها السائق', customer: 'ألغاها الزبون', timeout: 'انتهت مهلتها' };
   const names = Object.fromEntries(ds.map(x => [x.id, x.name]));
   const done = rs.filter(r => r.status == 'done').length;
   app(`<header><b>🚕 لوحة الإدارة</b><span style="display:flex;gap:6px"><button onclick="pushOn('admin').then(c => alert(pushMsg(c)))">🔔 إشعارات الطوارئ</button><button onclick="out()">خروج</button></span></header><main>
@@ -82,7 +83,7 @@ async function load() {
 <div class="tabs">${[['all', 'الكل'], ['pending', '⏳ بانتظار الموافقة'], ['female', '👩 سائقات'], ['male', '👨 سائقون']].map(([k, t]) => `<button class="${filt == k ? 'on' : ''}" onclick="filt='${k}';list()">${t}</button>`).join('')}</div>
 <input id="s" placeholder="بحث بالاسم أو الهاتف أو اللوحة" oninput="term=this.value;list()" value="${esc(term)}">
 <div id="ds" class="grid" style="margin-top:12px"></div>
-<h3>آخر الرحلات</h3><div class="grid">${rs.map(r => `<div class="c"><b>${esc(r.cname)} ← ${esc(names[r.driver_id])}</b><p class="h">${{ done: '✅ مكتملة', cancelled: '❌ ملغاة', pending: '⏳ جارية', arrived: '📍 وصل', sched: '📅 حجز مسبق بانتظار السائق', booked: '📅 حجز مسبق مؤكد', declined: '❌ رفضها السائق', expired: '⌛ منتهية', missed: '⚠️ فاتت' }[r.status] || esc(r.status)} • ${esc(r.fare)} د.ل • عمولة ${esc(r.commission)}${r.rating ? ' • ' + '★'.repeat(r.rating) : ''}<br>${new Date(r.created_at).toLocaleString('ar-LY')}</p><button onclick="showRoute('${r.id}')">🧭 عرض مسار الرحلة</button></div>`).join('') || '<p class="h">لا رحلات بعد</p>'}</div>
+<h3>آخر الرحلات</h3><div class="grid">${rs.map(r => `<div class="c"><b>${esc(r.cname)} ← ${esc(names[r.driver_id])}</b><p class="h">${{ done: '✅ مكتملة', cancelled: '❌ ملغاة', pending: '⏳ جارية', arrived: '📍 وصل', sched: '📅 حجز مسبق بانتظار السائق', booked: '📅 حجز مسبق مؤكد', declined: '❌ رفضها السائق', expired: '⌛ منتهية', missed: '⚠️ فاتت' }[r.status] || esc(r.status)} • ${esc(r.fare)} د.ل • عمولة ${esc(r.commission)}${r.rating ? ' • ' + '★'.repeat(r.rating) : ''}${r.cancel_reason ? ' • ' + (CR[r.cancel_reason] || esc(r.cancel_reason)) : ''}<br>${new Date(r.created_at).toLocaleString('ar-LY')}</p><button onclick="showRoute('${r.id}')">🧭 عرض مسار الرحلة</button></div>`).join('') || '<p class="h">لا رحلات بعد</p>'}</div>
 <h3>التسعير</h3><div class="c" style="max-width:420px"><label class="h">سعر الفتح (دينار)</label><input id="sb" type="number" step="any" value="${st.base}">
 <label class="h">سعر الكيلومتر (دينار)</label><input id="sk" type="number" step="any" value="${st.per_km}">
 <label class="h">نسبة عمولتك (%)</label><input id="sp" type="number" step="any" value="${st.pct}">
@@ -131,9 +132,10 @@ async function live() {
   if (!amap) return;
   const since = new Date(Date.now() - 180e3).toISOString();
   const [a, b] = await Promise.all([
-    SB.from('drivers').select('id,name,phone,car,plate,lat,lng,gender,busy,available,updated_at').eq('approved', true).gt('updated_at', since),
+    SB.rpc('admin_drivers'),
     SB.from('rides').select('*').in('status', ['pending', 'arrived'])
   ]);
+  a.data = (a.data || []).filter(d => d.approved && d.updated_at && Date.parse(d.updated_at) > Date.parse(since));
   const names = Object.fromEntries(ds.map(x => [x.id, x]));
   layer.clearLayers();
   (a.data || []).filter(d => d.lat).forEach(d => L.marker([d.lat, d.lng], { icon: ic((d.busy ? 'busy ' : '') + (d.gender == 'female' ? 'f' : ''), '🚕') }).bindPopup(`<b>${esc(d.name)}</b><br>${esc(d.phone)}<br>${esc(d.car)} • ${esc(d.plate)}<br>${d.busy ? '🟠 في رحلة' : '🟢 متاح'}`).addTo(layer));
@@ -157,7 +159,7 @@ async function drawTrack(first) {
   const { data, error } = await SB.from('driver_track').select('lat,lng,at').eq('ride_id', watchRide).order('at').limit(3000);
   tlayer.clearLayers();
   if (error) return first && alert(msg(error));
-  if (!data || !data.length) return first && alert('لا يوجد مسار مسجل لهذه الرحلة (يُسجَّل المسار بعد تحديث setup4.sql).');
+  if (!data || !data.length) return first && alert('لا يوجد مسار مسجل لهذه الرحلة (يُسجَّل المسار أثناء الرحلات فقط ويُحذف بعد 30 يوماً).');
   const pts = data.map(p => [p.lat, p.lng]);
   L.polyline(pts, { color: '#0e7c86', weight: 5, opacity: .9 }).addTo(tlayer);
   L.marker(pts[0], { icon: ic('cl', '🟢') }).bindPopup('بداية المسار').addTo(tlayer);
