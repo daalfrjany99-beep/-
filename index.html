@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>بنغازي تاكسي</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b2a3a">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;600;700&family=Tajawal:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+:root{--bg:#f1f5f6;--card:#fff;--fg:#0b2a3a;--mut:#5d7580;--ac:#ffc400;--sea:#0e7c86;--bd:#d3dee2;--red:#d8432f}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1c24;--card:#15262f;--fg:#eaf3f6;--mut:#93abb5;--bd:#2a4350}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;font-family:"Readex Pro",Tajawal,system-ui,sans-serif;background:var(--bg);color:var(--fg);-webkit-tap-highlight-color:transparent}
+#map{position:absolute;inset:0;z-index:0}
+#bar{position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);left:10px;right:10px;z-index:500;display:flex;gap:4px;background:var(--card);padding:4px;border-radius:16px;box-shadow:0 4px 18px #0b2a3a45}
+#bar button{flex:1;border:0;background:none;font-weight:600;padding:10px;border-radius:12px;color:var(--mut)}
+#bar button.on{background:var(--fg);color:var(--ac)}
+#sheet{position:absolute;bottom:0;left:0;right:0;z-index:500;background:var(--card);padding:24px 16px calc(16px + env(safe-area-inset-bottom,0px));border-radius:22px 22px 0 0;box-shadow:0 -6px 22px #0b2a3a45;max-height:62%;overflow:auto;display:grid;gap:10px}
+#sheet::before{content:"";position:absolute;top:0;left:0;right:0;height:8px;background:repeating-conic-gradient(var(--fg) 0 25%,var(--ac) 0 50%) 0 0/16px 16px}
+button,input{font:inherit;color:var(--fg);padding:13px;border-radius:14px;border:1.5px solid var(--bd);background:var(--card);width:100%}
+button{font-weight:600;cursor:pointer}
+button.p{background:var(--ac);color:#0b2a3a;border:0;font-weight:700}
+button:focus-visible,input:focus-visible,a.b:focus-visible{outline:3px solid var(--sea);outline-offset:2px}
+a.b{display:block;text-align:center;padding:13px;border-radius:14px;border:1.5px solid var(--bd);color:var(--fg);text-decoration:none;font-weight:600}
+b{font-size:1.2rem;font-weight:700}
+.h{margin:0;color:var(--mut);line-height:1.7}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pin{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-size:22px;background:var(--ac);border:3px solid #0b2a3a;box-shadow:0 3px 10px #0007}
+.pin.me{width:20px;height:20px;background:#2f7bff;border:3px solid #fff;font-size:0;animation:pulse 2s infinite}
+.pin.dest{background:var(--red);border-color:#fff;font-size:20px}
+@keyframes pulse{0%{box-shadow:0 0 0 0 #2f7bff90}100%{box-shadow:0 0 0 24px #2f7bff00}}
+@media(prefers-reduced-motion:reduce){.pin.me{animation:none}}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="bar"><button id="t1" class="on">أبي سواق</button><button id="t2">أنا سواق</button></div>
+<div id="sheet"></div>
+<script>
+// ===== إعدادات Supabase: ضعي رابط المشروع والمفتاح العام هنا =====
+const SB = supabase.createClient('SUPABASE_URL', 'SUPABASE_ANON_KEY');
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const ls = k => { try { return localStorage.getItem(k) || '' } catch (e) { return '' } };
+const sv = (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} };
+const wa = p => { p = String(p).replace(/\D/g, ''); return p.startsWith('0') ? '218' + p.slice(1) : p };
+const km = (a, b, c, d) => { const r = Math.PI / 180, x = (c - a) * r, y = (d - b) * r, h = Math.sin(x / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(y / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)) };
+const eta = k => Math.max(1, Math.round(k / 30 * 60));
+const sheet = h => $('#sheet').innerHTML = h;
+
+const map = L.map('map', { zoomControl: false }).setView([32.1167, 20.0667], 13); // بنغازي
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(map);
+L.control.zoom({ position: 'bottomleft' }).addTo(map);
+
+let me = null, markers = {}, timers = [], rideId = null, sel = null;
+const icon = c => {
+  const k = c == '#2563eb' ? 'me' : c == '#dc2626' ? 'dest' : 'car', s = k == 'me' ? 20 : 40;
+  return L.divIcon({ className: '', html: `<div class="pin ${k}">${k == 'car' ? '🚕' : k == 'dest' ? '📍' : ''}</div>`, iconSize: [s, s], iconAnchor: [s / 2, s / 2] });
+};
+function put(id, lat, lng, c) {
+  if (markers[id]) markers[id].setLatLng([lat, lng]);
+  else markers[id] = L.marker([lat, lng], { icon: icon(c) }).addTo(map);
+  return markers[id];
+}
+function clear() { timers.forEach(clearInterval); timers = []; Object.values(markers).forEach(m => m.remove()); markers = {}; }
+function locate(cb) {
+  if (!navigator.geolocation) return alert('المتصفح ما يدعمش الموقع');
+  navigator.geolocation.getCurrentPosition(p => {
+    me = { lat: p.coords.latitude, lng: p.coords.longitude };
+    put('me', me.lat, me.lng, '#2563eb'); map.setView([me.lat, me.lng], 14); cb && cb();
+  }, () => alert('فعلي الموقع (GPS) من إعدادات المتصفح'), { enableHighAccuracy: true });
+}
+function tab(n) { $('#t1').classList.toggle('on', n == 1); $('#t2').classList.toggle('on', n == 2); }
+
+/* ================= الزبون ================= */
+function cust() {
+  tab(1); stopWatch(); clear(); rideId = null; sel = null; dest = null; curD = null; locate();
+  const load = async () => {
+    if (rideId) return;
+    const { data } = await SB.from('drivers').select('id,name,car,plate,lat,lng').eq('available', true).gt('updated_at', new Date(Date.now() - 12e4).toISOString());
+    const ds = data || [], ids = new Set(ds.map(d => d.id));
+    for (const k in markers) if (k != 'me' && !ids.has(k)) { markers[k].remove(); delete markers[k]; }
+    ds.forEach(d => put(d.id, d.lat, d.lng, '#128a5b').off('click').on('click', () => pick(d)));
+    if (!sel) sheet(`<b>وين رايح؟</b><p class="h">${dest ? 'تمام، الوجهة محددة.' : 'اضغط على الخريطة لتحديد وجهتك.'} ${ds.length ? 'واختر سواق من ' + ds.length + ' سواق فاضي قريب.' : 'ما فيش سواقين فاضيين الحين، جرب بعد شوي.'}</p>`);
+  };
+  load(); timers.push(setInterval(load, 5000));
+}
+let dest = null, curD = null, cfg = { base: 3, per_km: 1.5, pct: 10 };
+SB.from('settings').select('*').single().then(({ data }) => { if (data) cfg = data; });
+map.on('click', e => {
+  if (rideId || !$('#t1').classList.contains('on')) return;
+  dest = e.latlng; put('dest', dest.lat, dest.lng, '#dc2626'); if (curD) pick(curD);
+});
+function est() { const k = km(me.lat, me.lng, dest.lat, dest.lng) * 1.3; return { k, f: Math.round((+cfg.base + cfg.per_km * k) * 10) / 10 }; }
+function pick(d) {
+  sel = d.id; curD = d; const dk = me ? km(me.lat, me.lng, d.lat, d.lng) : 0;
+  const head = `<b>${esc(d.name)}</b><p class="h">${esc(d.car)} • ${esc(d.plate)}${me ? ` • يبعد ${dk.toFixed(1)} كم (حوالي ${eta(dk)} دقيقة)` : ''}</p>`;
+  if (!dest || !me) return sheet(head + `<p class="h">اضغط على الخريطة لتحديد وجهتك، ويظهر السعر قبل الحجز</p><button onclick="sel=null;curD=null">رجوع</button>`);
+  const e = est();
+  sheet(head + `<p><b>${e.f} د.ل</b> <span class="h">• المسافة ${e.k.toFixed(1)} كم • الدفع كاش للسواق</span></p>
+<input id="cn" placeholder="اسمك" value="${esc(ls('n'))}"><input id="cp" type="tel" placeholder="رقم هاتفك" value="${esc(ls('p'))}">
+<button class="p" onclick="book('${d.id}')">احجز هذا السواق</button><button onclick="sel=null;curD=null">رجوع</button>`);
+}
+async function book(id) {
+  const n = $('#cn').value.trim(), p = $('#cp').value.trim();
+  if (!n || !p) return alert('اكتب اسمك ورقمك');
+  sv('n', n); sv('p', p);
+  const { data, error } = await SB.rpc('book_ride', { d: id, n, p, la: me.lat, lo: me.lng, dla: dest.lat, dlo: dest.lng });
+  if (error || !data) { sel = null; curD = null; return alert('السواق ما عادش متاح، اختر سواق ثاني'); }
+  rideId = data; track(id);
+}
+function track(did) {
+  clear(); put('me', me.lat, me.lng, '#2563eb'); put('dest', dest.lat, dest.lng, '#dc2626');
+  const tick = async () => {
+    const { data: r } = await SB.rpc('ride_info', { rid: rideId });
+    const x = r && r[0], s = x && x.status;
+    const { data: d } = await SB.from('drivers').select('name,car,plate,lat,lng').eq('id', did).single();
+    if (d && d.lat) put('d', d.lat, d.lng, '#128a5b');
+    if (s == 'done' || s == 'cancelled') {
+      clear();
+      sheet(`<b>${s == 'done' ? 'وصلت بالسلامة' : 'تم إلغاء الحجز'}</b>${s == 'done' ? `<p class="h">ادفع للسواق كاش: ${esc(x.fare)} د.ل</p>` : ''}<button class="p" onclick="cust()">رجوع للخريطة</button>`);
+      return;
+    }
+    const k = d && d.lat ? km(me.lat, me.lng, d.lat, d.lng) : 0;
+    sheet(`<b>${esc(d && d.name)}</b><p class="h">${esc(d && d.car)} • ${esc(d && d.plate)}</p>
+<p class="h">${s == 'arrived' ? 'السواق وصل' : `السواق جاي إليك • ${k.toFixed(1)} كم (حوالي ${eta(k)} دقيقة)`}</p>
+<p><b>${esc(x && x.fare)} د.ل</b> <span class="h">كاش للسواق</span></p>
+<a class="b" href="tel:${esc(x && x.dphone)}">اتصال بالسواق</a>${s == 'pending' ? `<button onclick="cancelR()">إلغاء الحجز</button>` : ''}`);
+  };
+  tick(); timers.push(setInterval(tick, 4000));
+}
+async function cancelR() { const { error } = await SB.rpc('cancel_ride', { rid: rideId }); if (error) alert(error.message); }
+
+/* ================= السواق ================= */
+let uid = null, prof = {}, wid = null, lastSend = 0, lastKey = '';
+function stopWatch() { if (wid != null) { navigator.geolocation.clearWatch(wid); wid = null; } }
+async function drv() {
+  tab(2); stopWatch(); clear(); rideId = null; lastKey = '';
+  const { data: { session } } = await SB.auth.getSession();
+  if (!session) return authUI();
+  uid = session.user.id;
+  const { data } = await SB.from('drivers').select('*').eq('id', uid).single();
+  if (!data) return authUI();
+  prof = data;
+  if (!prof.approved) return sheet(`<b>حسابك قيد المراجعة</b><p class="h">بعد الموافقة تقدر تبدأ الشغل.</p><button onclick="out()">خروج</button>`);
+  watch(); dtick(); timers.push(setInterval(dtick, 4000));
+}
+function authUI() {
+  sheet(`<b>دخول السواق</b>
+<input id="ap" type="tel" placeholder="رقم الهاتف"><input id="aw" type="password" placeholder="كلمة السر (6 أحرف على الأقل)">
+<button class="p" onclick="login()">دخول</button>
+<b>تسجيل جديد</b>
+<input id="an" placeholder="الاسم الكامل"><input id="ac" placeholder="نوع السيارة ولونها"><input id="al" placeholder="رقم اللوحة">
+<p class="h">صورة رخصة القيادة</p><input id="f1" type="file" accept="image/*">
+<p class="h">صورة السيارة</p><input id="f2" type="file" accept="image/*">
+<p class="h">صورة الهوية</p><input id="f3" type="file" accept="image/*">
+<button onclick="reg()">إرسال الطلب</button>`);
+}
+const em = p => String(p).replace(/\D/g, '') + '@taxi.app';
+async function login() {
+  const { error } = await SB.auth.signInWithPassword({ email: em($('#ap').value), password: $('#aw').value });
+  if (error) return alert('الرقم أو كلمة السر غلط'); drv();
+}
+async function reg() {
+  const p = $('#ap').value, w = $('#aw').value, n = $('#an').value.trim(), c = $('#ac').value.trim(), pl = $('#al').value.trim();
+  const fs = ['f1', 'f2', 'f3'].map(i => $('#' + i).files[0]);
+  if (!p || !n || !c || !pl || w.length < 6 || fs.some(f => !f)) return alert('كمل كل الخانات وارفع الصور الثلاثة');
+  const { data, error } = await SB.auth.signUp({ email: em(p), password: w });
+  if (error || !data.session) return alert('تعذر التسجيل: ' + (error ? error.message : 'عطل تأكيد الإيميل في Supabase'));
+  const id = data.user.id;
+  const { error: e2 } = await SB.from('drivers').insert({ id, name: n, phone: p, car: c, plate: pl });
+  if (e2) return alert(e2.message);
+  const names = ['license', 'car', 'id'];
+  for (let i = 0; i < 3; i++) {
+    const { error: e3 } = await SB.storage.from('docs').upload(`${id}/${names[i]}`, fs[i], { upsert: true, contentType: fs[i].type });
+    if (e3) return alert('فشل رفع صورة: ' + e3.message);
+  }
+  drv();
+}
+async function out() { await SB.auth.signOut(); drv(); }
+function watch() {
+  if (wid != null || !navigator.geolocation) return;
+  wid = navigator.geolocation.watchPosition(p => {
+    const { latitude: la, longitude: lo } = p.coords; put('me', la, lo, '#128a5b');
+    if (!(prof.available || prof.busy) || Date.now() - lastSend < 4000) return;
+    lastSend = Date.now();
+    SB.from('drivers').update({ lat: la, lng: lo, updated_at: new Date().toISOString() }).eq('id', uid).then(() => {});
+  }, null, { enableHighAccuracy: true });
+}
+async function dtick() {
+  const { data: t } = await SB.from('transactions').select('amount');
+  const bal = (t || []).reduce((a, x) => a + Number(x.amount), 0);
+  const { data: p } = await SB.from('drivers').select('available,busy').eq('id', uid).single();
+  prof = { ...prof, ...p };
+  const { data: rs } = await SB.from('rides').select('*').eq('driver_id', uid).in('status', ['pending', 'arrived']).limit(1);
+  const r = rs && rs[0], key = [bal, prof.available, r && r.id, r && r.status].join('|');
+  if (key == lastKey) return; lastKey = key;
+  if (r) {
+    put('c', r.clat, r.clng, '#2563eb'); put('x', r.dlat, r.dlng, '#dc2626'); map.setView([r.clat, r.clng], 15);
+    sheet(`<b>${esc(r.cname)}</b><p class="h">${r.status == 'arrived' ? 'وصلت للزبون' : 'زبون ينتظرك على الخريطة'}</p>
+<div class="row"><a class="b" href="tel:${esc(r.cphone)}">اتصال</a><a class="b" href="https://wa.me/${wa(r.cphone)}">واتساب</a></div>
+${r.status == 'pending' ? `<button class="p" onclick="setR('${r.id}','arrived')">وصلت للزبون</button>` : ''}
+<p><b>${esc(r.fare)} د.ل</b> <span class="h">حصّلها كاش من الزبون</span></p><button class="p" onclick="setR('${r.id}','done')">انتهت الرحلة</button>
+<button onclick="setR('${r.id}','cancelled')">إلغاء</button>`);
+  } else {
+    ['c', 'x'].forEach(k => { if (markers[k]) { markers[k].remove(); delete markers[k]; } });
+    sheet(`<b>رصيدك: ${bal.toFixed(2)} د.ل</b>
+<p class="h">${prof.available ? 'أنت ظاهر للزبائن الحين' : bal > 0 ? 'أنت مخفي عن الزبائن' : 'اشحن رصيدك باش تقدر تستقبل'}</p>
+<button class="p" onclick="tog(${!prof.available})">${prof.available ? 'وقف الاستقبال' : 'أنا فاضي، ابدأ الاستقبال'}</button>
+<button onclick="out()">خروج</button>`);
+  }
+}
+async function tog(a) {
+  if (!a) { await SB.from('drivers').update({ available: false }).eq('id', uid); lastKey = ''; return dtick(); }
+  navigator.geolocation.getCurrentPosition(async p => {
+    const { error } = await SB.from('drivers').update({ available: true, lat: p.coords.latitude, lng: p.coords.longitude, updated_at: new Date().toISOString() }).eq('id', uid);
+    if (error) alert('رصيدك لازم يكون أكبر من صفر');
+    lastKey = ''; dtick();
+  }, () => alert('فعل الموقع (GPS)'), { enableHighAccuracy: true });
+}
+async function setR(id, s) {
+  const { error } = await SB.rpc('set_ride', { rid: id, st: s });
+  if (error) return alert(error.message); lastKey = ''; dtick();
+}
+
+$('#t1').onclick = cust; $('#t2').onclick = drv;
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+cust();
+</script>
+</body>
+</html>

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>لوحة الإدارة</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+:root{--bg:#f6f8f7;--fg:#14302f;--mut:#5b706e;--ac:#f2b705;--bd:#d5dedc}
+@media(prefers-color-scheme:dark){:root{--bg:#16211f;--fg:#eef4f2;--mut:#9db3af;--bd:#364946}}
+*{box-sizing:border-box}
+body{margin:0;padding:14px;font-family:system-ui,Tahoma,sans-serif;background:var(--bg);color:var(--fg);max-width:720px;margin-inline:auto}
+button,input{font:inherit;color:var(--fg);padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg)}
+button{font-weight:700;cursor:pointer}button.p{background:var(--ac);color:#14302f;border:0}
+.c{border:1px solid var(--bd);border-radius:14px;padding:12px;margin:10px 0;display:grid;gap:8px}
+.h{color:var(--mut);margin:0}.r{display:flex;gap:6px;flex-wrap:wrap}
+input{width:100%}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const SB = supabase.createClient('SUPABASE_URL', 'SUPABASE_ANON_KEY');
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const em = p => String(p).replace(/\D/g, '') + '@taxi.app';
+const app = h => $('#app').innerHTML = h;
+
+async function start() {
+  const { data: { session } } = await SB.auth.getSession();
+  if (!session) return loginUI();
+  const { data: ok } = await SB.rpc('is_admin');
+  if (!ok) return app('<p>هذا الحساب مش أدمن.</p><button onclick="out()">خروج</button>');
+  load();
+}
+function loginUI() {
+  app(`<h2>دخول الإدارة</h2><div class="c"><input id="p" type="tel" placeholder="رقم الهاتف"><input id="w" type="password" placeholder="كلمة السر"><button class="p" onclick="login()">دخول</button></div>`);
+}
+async function login() {
+  const { error } = await SB.auth.signInWithPassword({ email: em($('#p').value), password: $('#w').value });
+  if (error) return alert('بيانات غلط'); start();
+}
+async function out() { await SB.auth.signOut(); start(); }
+
+async function load() {
+  const [{ data: ds }, { data: ts }, { data: rs }, { data: st }] = await Promise.all([
+    SB.from('drivers').select('*').order('approved'),
+    SB.from('transactions').select('driver_id,amount,kind'),
+    SB.from('rides').select('*').order('created_at', { ascending: false }).limit(30),
+    SB.from('settings').select('*').single()
+  ]);
+  const bal = {}; let earn = 0;
+  (ts || []).forEach(t => { bal[t.driver_id] = (bal[t.driver_id] || 0) + Number(t.amount); if (t.kind == 'commission' || t.kind == 'refund') earn -= Number(t.amount); });
+  const names = Object.fromEntries((ds || []).map(d => [d.id, d.name]));
+  app(`<h2>لوحة الإدارة</h2>
+<div class="c"><b>أرباحك: ${earn.toFixed(2)} د.ل</b><p class="h">مجموع العمولات بعد الاسترجاع</p></div>
+<h3>السواقين</h3>
+${(ds || []).map(d => `<div class="c"><b>${esc(d.name)} ${d.approved ? '✅' : '⏳ ينتظر الموافقة'}</b>
+<p class="h">${esc(d.phone)} • ${esc(d.car)} • لوحة ${esc(d.plate)} • الرصيد: ${(bal[d.id] || 0).toFixed(2)}</p>
+<div class="r"><button onclick="doc('${d.id}','license')">الرخصة</button><button onclick="doc('${d.id}','car')">السيارة</button><button onclick="doc('${d.id}','id')">الهوية</button></div>
+<div class="r"><button class="p" onclick="appr('${d.id}',${!d.approved})">${d.approved ? 'إيقاف الحساب' : 'موافقة'}</button><button onclick="top('${d.id}')">شحن رصيد</button></div></div>`).join('') || '<p class="h">ما فيش سواقين بعد</p>'}
+<h3>آخر الرحلات</h3>
+${(rs || []).map(r => `<div class="c"><b>${esc(r.cname)} ← ${esc(names[r.driver_id])}</b><p class="h">${esc(r.status)} • ${esc(r.fare)} د.ل • عمولة ${esc(r.commission)} • ${new Date(r.created_at).toLocaleString('ar-LY')}</p></div>`).join('')}
+<h3>التسعير</h3>
+<div class="c"><input id="sb" type="number" step="any" value="${st.base}"><p class="h">سعر الفتح (دينار)</p>
+<input id="sk" type="number" step="any" value="${st.per_km}"><p class="h">سعر الكيلومتر (دينار)</p>
+<input id="sp" type="number" step="any" value="${st.pct}"><p class="h">نسبتك من الرحلة (%)</p>
+<button class="p" onclick="saveS()">حفظ</button></div>
+<button onclick="out()">خروج</button>`);
+}
+async function doc(id, f) {
+  const w = window.open('');
+  const { data, error } = await SB.storage.from('docs').createSignedUrl(`${id}/${f}`, 300);
+  if (error) { w.close(); return alert('الملف مش موجود'); }
+  w.location = data.signedUrl;
+}
+async function appr(id, ok) { const { error } = await SB.rpc('admin_approve', { d: id, ok }); if (error) alert(error.message); load(); }
+async function top(id) {
+  const a = parseFloat(prompt('المبلغ بالدينار (سالب للخصم)')); if (!a) return;
+  const { error } = await SB.rpc('admin_topup', { d: id, amt: a }); if (error) alert(error.message); load();
+}
+async function saveS() {
+  const { error } = await SB.rpc('admin_settings', { b: +$('#sb').value, k: +$('#sk').value, p: +$('#sp').value });
+  alert(error ? error.message : 'تم الحفظ');
+}
+start();
+</script>
+</body>
+</html>
