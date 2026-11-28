@@ -30,3 +30,55 @@ const SB = (typeof supabase !== 'undefined') ? supabase.createClient(SB_URL, SB_
 
 // عرض أي خطأ برمجي على الشاشة بدل صفحة فاضية (للتشخيص)
 addEventListener('error', e => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;z-index:99999;bottom:10px;left:10px;right:10px;background:#d8432f;color:#fff;padding:12px;border-radius:12px;font:14px sans-serif;direction:ltr;word-break:break-all'; d.textContent = 'Error: ' + (e.message || e.error) + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')'; document.body && document.body.appendChild(d); });
+
+// ===== الإشعارات (Web Push) =====
+const b64 = s => { const p = '='.repeat((4 - s.length % 4) % 4), r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...r].map(c => c.charCodeAt(0))); };
+async function pushOn(role, ph) {
+  try {
+    if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)) return 'unsupported';
+    if (typeof VAPID_PUBLIC === 'undefined' || !VAPID_PUBLIC) return 'noconfig';
+    const perm = await Notification.requestPermission(); if (perm !== 'granted') return 'denied';
+    const reg = await navigator.serviceWorker.ready;
+    const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(VAPID_PUBLIC) });
+    const j = sub.toJSON();
+    const { error } = await SB.rpc('save_push', { r: role, ep: j.endpoint, k: j.keys.p256dh, a: j.keys.auth, ph: ph || null });
+    return error ? 'تعذر الحفظ: ' + msg(error) : 'ok';
+  } catch (e) { return 'خطأ: ' + (e.message || e); }
+}
+const pushMsg = c => ({ ok: '✅ تم تفعيل الإشعارات', unsupported: 'هذا المتصفح لا يدعم الإشعارات (في الآيفون ثبّت التطبيق على الشاشة الرئيسية أولاً)', noconfig: 'الإشعارات غير مهيأة بعد', denied: 'تم رفض الإذن، فعّله من إعدادات المتصفح للموقع' })[c] || c;
+
+// ===== تثبيت التطبيق =====
+let dip = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); dip = e; document.querySelectorAll('.inst.hid').forEach(b => b.style.display = ''); });
+async function install() {
+  if (dip) { dip.prompt(); await dip.userChoice; dip = null; document.querySelectorAll('.inst.hid').forEach(b => b.style.display = 'none'); }
+  else alert('لتثبيت التطبيق: من قائمة المتصفح (⋮) اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية». في الآيفون: زر المشاركة ثم «إضافة إلى الشاشة الرئيسية».');
+}
+
+// ===== الخريطة الحديثة (OpenFreeMap + MapLibre) مع رجوع تلقائي للخريطة القديمة عند الفشل =====
+const MAPSTYLES = { liberty: 'ملوّنة', positron: 'أبيض هادئ', dark: 'داكنة' };
+const MAPOPTS = { minZoom: 3, maxBounds: [[-85, -Infinity], [85, Infinity]], maxBoundsViscosity: 1 };
+function addBase(map, withSwitch) {
+  const raster = () => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(map);
+  let gl = false; try { const cv = document.createElement('canvas'); gl = !!(cv.getContext('webgl2') || cv.getContext('webgl')); } catch (e) {}
+  if (!(window.maplibregl && L.maplibreGL && gl)) return raster();
+  let cur = ls('mapstyle') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'liberty');
+  if (!MAPSTYLES[cur]) cur = 'liberty';
+  const url = k => 'https://tiles.openfreemap.org/styles/' + k;
+  let layer, ok = false;
+  try { layer = L.maplibreGL({ style: url(cur), attribution: '© <a href="https://openfreemap.org">OpenFreeMap</a> © OpenMapTiles، بيانات © OpenStreetMap' }).addTo(map); } catch (e) { return raster(); }
+  const m = layer.getMaplibreMap && layer.getMaplibreMap();
+  if (m) m.once('load', () => ok = true);
+  setTimeout(() => { if (!ok) { try { map.removeLayer(layer) } catch (e) {} raster(); } }, 15000);
+  if (withSwitch) {
+    const C = L.control({ position: 'topleft' });
+    C.onAdd = () => {
+      const b = L.DomUtil.create('button', 'mapsw'); b.textContent = '🎨'; b.title = 'تغيير شكل الخريطة'; b.setAttribute('aria-label', 'تغيير شكل الخريطة');
+      L.DomEvent.disableClickPropagation(b);
+      b.onclick = () => { const ks = Object.keys(MAPSTYLES); cur = ks[(ks.indexOf(cur) + 1) % ks.length]; sv('mapstyle', cur); try { layer.getMaplibreMap().setStyle(url(cur)); } catch (e) {} if (typeof toast === 'function') toast('الخريطة: ' + MAPSTYLES[cur]); };
+      return b;
+    };
+    C.addTo(map);
+  }
+  return layer;
+}

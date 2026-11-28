@@ -9,7 +9,10 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;600;700&family=Tajawal:wght@400;700&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.0.20/leaflet-maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.9"></script>
 <script src="config.js"></script>
 <style>
@@ -69,7 +72,7 @@ async function load() {
   const rs = c.data || [], st = d.data || { base: 3, per_km: 1.5, pct: 10 };
   const names = Object.fromEntries(ds.map(x => [x.id, x.name]));
   const done = rs.filter(r => r.status == 'done').length;
-  app(`<header><b>🚕 لوحة الإدارة</b><button onclick="out()">خروج</button></header><main>
+  app(`<header><b>🚕 لوحة الإدارة</b><span style="display:flex;gap:6px"><button onclick="pushOn('admin').then(c => alert(pushMsg(c)))">🔔 إشعارات الطوارئ</button><button onclick="out()">خروج</button></span></header><main>
 <div class="stats"><div><b>${eDay.toFixed(2)}</b><span>أرباح اليوم (د.ل)</span></div><div><b>${eMon.toFixed(2)}</b><span>أرباح الشهر (د.ل)</span></div><div><b>${earn.toFixed(2)}</b><span>إجمالي الأرباح (د.ل)</span></div><div><b>${ds.length}</b><span>إجمالي السائقين</span></div>
 <div><b>${ds.filter(x => !x.approved).length}</b><span>بانتظار الموافقة</span></div><div><b>${ds.filter(x => x.gender == 'female').length}</b><span>سائقات</span></div><div><b>${done}</b><span>رحلات مكتملة (آخر 40)</span></div></div>
 <div id="sosbox"></div>
@@ -79,7 +82,7 @@ async function load() {
 <div class="tabs">${[['all', 'الكل'], ['pending', '⏳ بانتظار الموافقة'], ['female', '👩 سائقات'], ['male', '👨 سائقون']].map(([k, t]) => `<button class="${filt == k ? 'on' : ''}" onclick="filt='${k}';list()">${t}</button>`).join('')}</div>
 <input id="s" placeholder="بحث بالاسم أو الهاتف أو اللوحة" oninput="term=this.value;list()" value="${esc(term)}">
 <div id="ds" class="grid" style="margin-top:12px"></div>
-<h3>آخر الرحلات</h3><div class="grid">${rs.map(r => `<div class="c"><b>${esc(r.cname)} ← ${esc(names[r.driver_id])}</b><p class="h">${{ done: '✅ مكتملة', cancelled: '❌ ملغاة', pending: '⏳ جارية', arrived: '📍 وصل' }[r.status] || esc(r.status)} • ${esc(r.fare)} د.ل • عمولة ${esc(r.commission)}${r.rating ? ' • ' + '★'.repeat(r.rating) : ''}<br>${new Date(r.created_at).toLocaleString('ar-LY')}</p><button onclick="showRoute('${r.id}')">🧭 عرض مسار الرحلة</button></div>`).join('') || '<p class="h">لا رحلات بعد</p>'}</div>
+<h3>آخر الرحلات</h3><div class="grid">${rs.map(r => `<div class="c"><b>${esc(r.cname)} ← ${esc(names[r.driver_id])}</b><p class="h">${{ done: '✅ مكتملة', cancelled: '❌ ملغاة', pending: '⏳ جارية', arrived: '📍 وصل', sched: '📅 حجز مسبق بانتظار السائق', booked: '📅 حجز مسبق مؤكد', declined: '❌ رفضها السائق', expired: '⌛ منتهية', missed: '⚠️ فاتت' }[r.status] || esc(r.status)} • ${esc(r.fare)} د.ل • عمولة ${esc(r.commission)}${r.rating ? ' • ' + '★'.repeat(r.rating) : ''}<br>${new Date(r.created_at).toLocaleString('ar-LY')}</p><button onclick="showRoute('${r.id}')">🧭 عرض مسار الرحلة</button></div>`).join('') || '<p class="h">لا رحلات بعد</p>'}</div>
 <h3>التسعير</h3><div class="c" style="max-width:420px"><label class="h">سعر الفتح (دينار)</label><input id="sb" type="number" step="any" value="${st.base}">
 <label class="h">سعر الكيلومتر (دينار)</label><input id="sk" type="number" step="any" value="${st.per_km}">
 <label class="h">نسبة عمولتك (%)</label><input id="sp" type="number" step="any" value="${st.pct}">
@@ -119,8 +122,8 @@ async function saveS() {
 const ic = (c, e) => L.divIcon({ className: '', html: `<div class="pin ${c}">${e}</div>`, iconSize: [34, 34], iconAnchor: [17, 17] });
 function initMap() {
   if (amap) amap.remove();
-  amap = L.map('amap').setView([32.1167, 20.0667], 12);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(amap);
+  amap = L.map('amap', MAPOPTS).setView([32.1167, 20.0667], 12);
+  addBase(amap, true);
   layer = L.layerGroup().addTo(amap); tlayer = L.layerGroup().addTo(amap); fitted = false;
   live(); clearInterval(liveT); liveT = setInterval(live, 6000);
 }

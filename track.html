@@ -4,7 +4,10 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;600;700&family=Tajawal:wght@400;700&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.0.20/leaflet-maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.9"></script>
 <script src="config.js"></script>
 <style>html,body{height:100%;overflow:hidden}#map{position:absolute;inset:0}
@@ -13,8 +16,8 @@
 <body><div id="map"></div><div id="box"><b>جارٍ التحميل…</b></div>
 <script src="common.js"></script>
 <script>
-const rid = new URLSearchParams(location.search).get('r'), map = L.map('map', { zoomControl: false }).setView([32.1167, 20.0667], 13);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(map);
+const rid = new URLSearchParams(location.search).get('r'), map = L.map('map', { zoomControl: false, ...MAPOPTS }).setView([32.1167, 20.0667], 13);
+addBase(map, false);
 const ic = (c, e) => L.divIcon({ className: '', html: `<div class="pin ${c}">${e}</div>`, iconSize: [38, 38], iconAnchor: [19, 19] });
 let mk = null, fit = false, drawn = false, path = [], line = null;
 async function tick() {
