@@ -9,7 +9,17 @@
 <meta name="theme-color" content="#0b2a3a">
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;600;700&family=Tajawal:wght@400;700&display=swap">
+<meta property="og:title" content="بنغازي تاكسي">
+<meta property="og:description" content="احجز سيارة أجرة في بنغازي مع سائقين وسائقات، واعرف السعر قبل الحجز.">
+<meta property="og:type" content="website">
 <link rel="stylesheet" href="style.css">
+<style>
+.wa-fab{position:fixed;z-index:50;left:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));background:#25d366;color:#fff;font-weight:700;padding:12px 18px;border-radius:999px;text-decoration:none;box-shadow:0 4px 14px #0004;display:none}
+.wa-fab.on{display:inline-block}
+.cat.soon{opacity:.85}
+.ftc{margin-top:8px}
+.ftc a{margin:0 6px}
+</style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.9"></script>
 <script src="config.js"></script>
 <style>
@@ -60,7 +70,7 @@ footer a{color:var(--ac);text-decoration:none}
 </style>
 </head>
 <body>
-<nav><div class="wrap"><b>🚕 بنغازي تاكسي</b><div><a class="l" href="#cats">التصنيفات</a><a class="l" href="#how">كيف يعمل</a><a class="l" href="#drivers">انضم كسائق</a><a class="btn btn-p" href="app.html">احجز الآن</a></div></div></nav>
+<nav><div class="wrap"><b>🚕 بنغازي تاكسي</b><div><a class="l" href="#cats">التصنيفات</a><a class="l" href="#how">كيف يعمل</a><a class="l" href="#drivers">انضم كسائق</a><a class="l" data-tel href="#" style="display:none">📞 اتصل</a><a class="btn btn-p" href="app.html">احجز الآن</a></div></div></nav>
 <div class="strip"></div>
 
 <header class="hero"><div class="wrap">
@@ -69,15 +79,15 @@ footer a{color:var(--ac);text-decoration:none}
     <p>اختر سائقاً أو سائقة، اعرف السعر قبل أن تحجز، وتابع سيارتك مباشرة على الخريطة. الدفع نقداً للسائق، بلا تعقيد.</p>
     <div class="acts"><a class="btn btn-p" href="app.html">احجز سيارة الآن</a><a class="btn" href="app.html#driver">دخول السائقين</a><button class="btn inst" onclick="install()" style="width:auto">📲 ثبّت التطبيق</button></div>
   </div>
-  <div class="mock"><div class="car">🚕</div><b>سائقون متاحون الآن في بنغازي</b>
-    <div class="live"><span id="cm">👨 سائقون: …</span><span id="cf">👩 سائقات: …</span></div></div>
+  <div class="mock"><div class="car">🚕</div><b>سائقون وسائقات قريبون منك في بنغازي</b>
+    <div class="live"><span>💵 الدفع نقداً للسائق</span><span>📍 تتبّع على الخريطة</span></div></div>
 </div></header>
 
 <section id="cats"><div class="wrap">
-  <h2>اختر ما يناسبك</h2><p class="sub">نوفر تصنيفين مستقلين للسائقين لتحصل على الراحة والخصوصية التي تريدها.</p>
+  <h2>اختر ما يناسبك</h2><p class="sub">تبي سائق أو سائقة؟ اختر ما يريحك.</p>
   <div class="cats">
-    <a class="cat f" href="app.html?cat=female"><div class="e">👩</div><h3>سائقات نساء</h3><p>للنساء والعائلات والأطفال. سائقات موثّقات بعد مراجعة الرخصة والهوية.</p><span class="go">احجزي مع سائقة ←</span></a>
-    <a class="cat m" href="app.html?cat=male"><div class="e">👨</div><h3>سائقون رجال</h3><p>عدد أكبر من السيارات في كل أنحاء المدينة، ووصول سريع.</p><span class="go">احجز مع سائق ←</span></a>
+    <a class="cat f" id="catf" href="app.html?cat=female"><div class="e">👩</div><h3>سائقات نساء</h3><p>للنساء والعائلات والأطفال. سائقات موثّقات بعد مراجعة الرخصة والهوية.</p><span class="go" id="gof">احجزي مع سائقة ←</span></a>
+    <a class="cat m" href="app.html?cat=male"><div class="e">👨</div><h3>سائقون رجال</h3><p>للتنقل اليومي داخل المدينة، تشاهد اسم السائق والسيارة والسعر قبل أن تحجز.</p><span class="go">احجز مع سائق ←</span></a>
   </div>
 </div></section>
 
@@ -100,36 +110,54 @@ footer a{color:var(--ac);text-decoration:none}
     <div class="box"><div class="i">⭐</div><h3>تقييمات حقيقية</h3><p class="h">يقيّم الزبائن كل رحلة، فيرتفع مستوى الخدمة.</p></div>
     <div class="box"><div class="i">📱</div><h3>تطبيق بلا تحميل</h3><p class="h">يعمل من المتصفح على الجوال والحاسوب، ويمكن تثبيته على الشاشة الرئيسية.</p></div>
     <div class="box"><div class="i">📅</div><h3>حجز مسبق</h3><p class="h">احجز رحلتك قبل موعدها بيوم أو أكثر، وسيؤكدها السائق لك.</p></div>
-    <div class="box"><div class="i">🔔</div><h3>إشعارات فورية</h3><p class="h">تنبيه عند تأكيد الحجز ووصول السائق وقبل موعد رحلتك.</p></div>
+    <div class="box"><div class="i">🆘</div><h3>أمان في الطريق</h3><p class="h">زر طوارئ SOS داخل الرحلة، ومشاركة رحلتك مع أهلك برابط يتابعون به مسارك.</p></div>
+    
     <div class="box"><div class="i">📞</div><h3>تواصل مباشر</h3><p class="h">اتصال أو واتساب مع السائق بعد الحجز.</p></div>
   </div>
 </div></section>
 
 <section id="drivers"><div class="wrap"><div class="join">
   <div><h2>انضم كسائق أو سائقة</h2><p style="margin:0;color:#cfe3ea">ابدأ بتحقيق دخل من سيارتك، وأنت من يحدد أوقات عمله.</p>
-    <ul><li>تسجيل خلال دقائق من المتصفح أو الجوال</li><li>عمولة بسيطة ومعلنة، تُخصم من رصيدك</li><li>تصنيف مستقل للسائقات النساء</li></ul></div>
+    <ul><li>تسجّل من المتصفح وترفع صور الرخصة والسيارة والهوية</li><li>عمولة 20% من كل رحلة، تُخصم تلقائياً من رصيدك المسبق</li><li>الزبون يدفع لك الأجرة كاملة نقداً، فلا انتظار</li><li>تُرجَع العمولة إذا ألغى الزبون قبل وصولك أو كان الحجز وهمياً</li><li>تصنيف مستقل للسائقات النساء</li></ul>
+    <p style="margin:10px 0 0;color:#cfe3ea">لشحن الرصيد أو أي استفسار: <a data-wa href="#" style="color:#fff;font-weight:700">تواصل معنا على واتساب</a></p></div>
   <div style="display:grid;gap:10px"><a class="btn btn-p" href="app.html#driver">سجّل الآن</a><a class="btn" style="background:#ffffff14;color:#fff;border-color:#ffffff40" href="app.html#driver">لدي حساب، دخول</a></div>
 </div></div></section>
 
-<section style="padding-top:0"><div class="wrap" style="max-width:780px">
+<section id="faq" style="padding-top:0"><div class="wrap" style="max-width:780px">
   <h2>أسئلة شائعة</h2><p class="sub">إجابات سريعة لأكثر ما يُسأل عنه.</p>
-  <details><summary>كيف أدفع الأجرة؟</summary><p>الدفع نقداً للسائق عند الوصول، بالمبلغ الذي ظهر لك قبل الحجز.</p></details>
+  <details open><summary>كيف أدفع الأجرة؟</summary><p>الدفع نقداً للسائق عند الوصول، بالمبلغ الذي ظهر لك قبل الحجز.</p></details>
   <details><summary>هل أحتاج إلى حساب لأحجز؟</summary><p>لا، الزبون يحجز بالاسم ورقم الهاتف فقط. الحساب مطلوب للسائقين.</p></details>
   <details><summary>كيف أضمن أن السائقة امرأة؟</summary><p>اختر تصنيف «سائقات نساء» في صفحة الحجز، فتظهر لك السائقات فقط.</p></details>
   <details><summary>هل يمكنني إلغاء الحجز؟</summary><p>نعم، قبل وصول السائق يمكنك الإلغاء من شاشة الحجز.</p></details>
+  <details><summary>هل هناك رسوم على الزبون؟</summary><p>لا. السعر الذي يظهر قبل الحجز هو ما تدفعه نقداً للسائق، ولا رسوم على الإلغاء قبل وصول السائق.</p></details>
+  <details><summary>كيف أشارك رحلتي مع أهلي؟</summary><p>بعد الحجز اضغط «مشاركة الرحلة» فيصلهم رابط يتابعون به الرحلة، ولا يستطيعون من خلاله الإلغاء أو التقييم.</p></details>
+  <details><summary>ماذا أفعل في حالة طارئة؟</summary><p>داخل الرحلة يوجد زر SOS يرسل بلاغاً بموقعك. وفي الخطر الحقيقي اتصل بالجهات الرسمية أولاً.</p></details>
+  <details><summary>من يرى رقم هاتفي وبياناتي؟</summary><p>رقم السائق لا يراه إلا صاحب الرحلة، ولا يُعرض جدول السائقين للزوار. راجع صفحة الخصوصية للتفاصيل.</p></details>
   <details><summary>كيف أُثبّت التطبيق؟</summary><p>افتح الموقع في Chrome ثم اختر «إضافة إلى الشاشة الرئيسية».</p></details>
 </div></section>
 
-<footer><b style="color:#fff">🚕 بنغازي تاكسي</b><br>بنغازي، ليبيا · <a href="app.html">احجز الآن</a> · <a href="app.html#driver">دخول السائقين</a> · <a href="privacy.html">الخصوصية</a> · <a href="terms.html">الشروط</a><br>خرائط © مساهمو OpenStreetMap</footer>
+<footer><b style="color:#fff">🚕 بنغازي تاكسي</b><br>بنغازي، ليبيا · <a href="app.html">احجز الآن</a> · <a href="app.html#driver">دخول السائقين</a> · <a href="privacy.html">الخصوصية</a> · <a href="terms.html">الشروط</a><br><div class="ftc"><a data-tel href="#" style="display:none">📞 اتصال</a><a data-wa href="#" style="display:none">💬 واتساب</a></div>
+خدمة حجز سيارات الأجرة داخل مدينة بنغازي<br>خرائط © مساهمو OpenStreetMap</footer>
+<a class="wa-fab" data-wa href="#" target="_blank" rel="noopener">💬 واتساب</a>
 
 <script src="common.js"></script>
 <script>
+(()=>{const c=typeof CONTACT!=='undefined'?CONTACT:'';
+ if(typeof okPhone==='function'&&okPhone(c)){
+  const m=encodeURIComponent('السلام عليكم، أريد الاستفسار عن بنغازي تاكسي');
+  document.querySelectorAll('[data-wa]').forEach(a=>{a.href='https://wa.me/'+wa(c)+'?text='+m;a.target='_blank';a.rel='noopener';a.style.display='';a.classList.add('on')});
+  document.querySelectorAll('[data-tel]').forEach(a=>{a.href='tel:'+phone(c);a.style.display=''});
+ }
+})();
 (async()=>{try{
   const {data,error}=await SB.rpc('list_drivers'); if(error)throw 0;
-  const c=(g,f)=>data.filter(d=>d.gender==g&&f(d)).length, on=d=>d.online&&!d.busy;
-  $('#cm').textContent='👨 سائقون: '+c('male',on)+' متاح من '+c('male',()=>true);
-  $('#cf').textContent='👩 سائقات: '+c('female',on)+' متاحة من '+c('female',()=>true);
-}catch(e){document.querySelector('.live').style.display='none'}})();
+  if(!data.some(d=>d.gender=='female')){
+    $('#gof').textContent='سائقات قريباً، سجّلي اهتمامك ←';
+    $('#catf').classList.add('soon');
+    const c=typeof CONTACT!=='undefined'?CONTACT:'';
+    if(okPhone(c))$('#catf').href='https://wa.me/'+wa(c)+'?text='+encodeURIComponent('السلام عليكم، أريد التسجيل في قائمة انتظار سائقات بنغازي تاكسي');
+  }
+}catch(e){}})();
 </script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
 </body>

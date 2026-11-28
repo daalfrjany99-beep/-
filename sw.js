@@ -4,7 +4,7 @@ self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promi
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   // لا نخزّن لوحة الإدارة ولا صفحة المتابعة ولا قاعدة البيانات
-  if (e.request.method !== 'GET' || u.origin !== location.origin || /admin|track/.test(u.pathname)) return;
+  if (e.request.method !== 'GET' || u.origin !== location.origin || /admin|panel-|track/.test(u.pathname)) return;
   e.respondWith(fetch(e.request).then(r => { const c = r.clone(); caches.open(C).then(x => x.put(e.request, c)); return r; }).catch(() => caches.match(e.request)));
 });
 
