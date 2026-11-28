@@ -51,10 +51,10 @@ async function start() {
   load();
 }
 function loginUI() {
-  app(`<div class="login"><h2>🔐 دخول الإدارة</h2><input id="p" type="tel" placeholder="رقم الهاتف"><input id="w" type="password" placeholder="كلمة السر" onkeydown="if(event.key=='Enter')login()"><button class="p" onclick="login()">دخول</button></div>`);
+  app(`<div class="login"><h2>🔐 دخول الإدارة</h2><input id="p" type="text" dir="ltr" placeholder="البريد الإلكتروني"><input id="w" type="password" placeholder="كلمة السر" onkeydown="if(event.key=='Enter')login()"><button class="p" onclick="login()">دخول</button></div>`);
 }
 async function login() {
-  const { error } = await SB.auth.signInWithPassword({ email: em($('#p').value), password: $('#w').value });
+  const { error } = await SB.auth.signInWithPassword({ email: ($('#p').value.includes('@') ? $('#p').value.trim() : em($('#p').value)), password: $('#w').value });
   if (error) return alert(msg(error)); start();
 }
 async function out() { clearInterval(liveT); amap = null; await SB.auth.signOut(); start(); }

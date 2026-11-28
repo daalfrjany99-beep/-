@@ -128,17 +128,69 @@ function shrink(f, max = 1280) {
 }
 
 /* ================= الزبون ================= */
-function cust() {
+let cu = null, guest = false, wBal = 0, isAg = false, payM = 'cash', curPay = 'cash';
+async function cust() {
   tab(1); stopWatch(); clear(); rideId = null; sel = null; dest = null;
+  const { data: { session } } = await SB.auth.getSession(), m = session && session.user.user_metadata;
+  cu = m && m.role == 'customer' ? m : null;
+  if (!cu && !guest) return welcome();
+  if (cu) {
+    sv('n', cu.name || ''); sv('p', cu.phone || '');
+    const [b, g] = await Promise.all([SB.rpc('wallet_balance'), SB.rpc('is_agent')]); wBal = +b.data || 0; isAg = !!g.data;
+  }
   if (ls('ride')) resume().then(ok => ok || startIdle()); else startIdle();
 }
+function welcome() {
+  sheet(`<b>🚕 أهلاً بك في بنغازي تاكسي</b><p class="h">أنشئ حساباً لتحجز رحلتك وتتابعها، أو تصفّح السائقين كزائر. الزائر لا يستطيع الحجز.</p>
+<button class="p" onclick="cauth('login')">تسجيل الدخول</button><button onclick="cauth('reg')">إنشاء حساب جديد</button><button onclick="guest=true;cust()">الدخول كزائر (تصفّح فقط)</button>`);
+}
+function cauth(m) {
+  sheet(`<b>${m == 'reg' ? 'إنشاء حساب' : 'تسجيل الدخول'}</b>${m == 'reg' ? '<input id="cn2" placeholder="الاسم">' : ''}
+<input id="cp2" type="tel" dir="ltr" placeholder="رقم الهاتف"><input id="cw2" type="password" placeholder="كلمة السر (8 أحرف، حروف وأرقام)" onkeydown="if(event.key=='Enter')cgo('${m}')">
+<button class="p" onclick="cgo('${m}')">${m == 'reg' ? 'إنشاء الحساب' : 'دخول'}</button><button onclick="cauth('${m == 'reg' ? 'login' : 'reg'}')">${m == 'reg' ? 'لدي حساب، دخول' : 'ليس لدي حساب'}</button><button onclick="welcome()">رجوع</button>`);
+}
+async function cgo(m) {
+  const p = phone($('#cp2').value), w = $('#cw2').value, n = m == 'reg' ? $('#cn2').value.trim() : '';
+  if (!okPhone(p)) return alert('اكتب رقم هاتف صحيحاً (أرقام فقط)');
+  if (m == 'reg' && !n) return alert('اكتب اسمك');
+  if (m == 'reg' && (w.length < 8 || !/\d/.test(w) || !/\D/.test(w))) return alert('كلمة السر 8 أحرف على الأقل وتجمع حروفاً وأرقاماً');
+  const { data, error } = m == 'reg' ? await SB.auth.signUp({ email: em(p), password: w, options: { data: { role: 'customer', name: n, phone: p } } }) : await SB.auth.signInWithPassword({ email: em(p), password: w });
+  if (error) return alert(msg(error));
+  if (!data.session) return alert('فعّل خيار تعطيل Confirm email في Supabase');
+  if (data.user.user_metadata.role != 'customer') { await SB.auth.signOut(); return alert('هذا الرقم مسجّل كسائق. استخدم رقماً آخر للزبائن، أو ادخل من تبويب «أنا سائق».'); }
+  guest = false; cust();
+}
+function setPay(m) { const n = $('#cn'), p = $('#cp'), w = $('#cw'); if (n) sv('n', n.value); if (p) sv('p', p.value); if (w) cwv = w.value; payM = m; pick(pickId); }
+async function walletUI() {
+  const { data: b } = await SB.rpc('wallet_balance'); wBal = +b || 0;
+  const { data: tx } = await SB.from('wallet_tx').select('amount,kind,created_at').eq('user_id', (await SB.auth.getSession()).data.session.user.id).order('created_at', { ascending: false }).limit(10);
+  const K = { topup: 'شحن', hold: 'حجز رحلة', release: 'إرجاع', agent_out: 'شحن زبون', agent_float: 'رصيد وكيل' };
+  sheet(`<b>💳 محفظتي</b><p><b style="font-size:1.6rem">${wBal} د.ل</b></p>
+<p class="h">للشحن توجّه إلى أقرب وكيل معتمد وأعطه رقم هاتفك. يُخصم سعر الرحلة تلقائياً عند الحجز، ويُرجَع كاملاً إن أُلغيت الرحلة.</p>
+${(tx || []).map(t => `<p class="h" style="margin:0">• ${K[t.kind] || t.kind}: ${t.amount > 0 ? '+' : ''}${t.amount} د.ل — ${new Date(t.created_at).toLocaleDateString('ar-LY')}</p>`).join('')}
+<button onclick="idle()">رجوع</button>`);
+}
+async function agentUI() {
+  const { data: b } = await SB.rpc('wallet_balance');
+  sheet(`<b>💼 شحن محفظة زبون</b><p class="h">رصيدك كوكيل: <b>${+b || 0} د.ل</b></p>
+<input id="ap2" type="tel" dir="ltr" placeholder="رقم هاتف الزبون"><input id="am2" type="number" inputmode="numeric" placeholder="المبلغ (د.ل)">
+<button class="p" onclick="agentGo()">تأكيد الشحن</button><button onclick="idle()">رجوع</button>`);
+}
+async function agentGo() {
+  const p = phone($('#ap2').value), m = +$('#am2').value;
+  if (!okPhone(p) || !(m >= 1)) return alert('اكتب رقم الزبون والمبلغ');
+  if (!confirm('شحن ' + m + ' د.ل لرقم ' + p + '؟')) return;
+  const { error } = await SB.rpc('agent_topup', { ph: p, amt: m });
+  if (error) return alert(msg(error)); toast('تم الشحن ✅'); agentUI();
+}
+async function cout() { await SB.auth.signOut(); sv('n', ''); sv('p', ''); guest = false; cust(); }
 function startIdle() { locate(); idle(); load(); timers.push(setInterval(load, 5000)); }
 async function resume() {
   let s; try { s = JSON.parse(ls('ride')) } catch (e) {}
   if (!s) return false;
   const { data } = await SB.rpc('ride_info', { rid: s.id }), x = data && data[0];
   if (!x || !['pending', 'arrived'].includes(x.status)) { sv('ride', ''); return false; }
-  me = s.me; dest = s.dest; rideId = s.id; track(s.did); return true;
+  curPay = s.pay || 'cash'; me = s.me; dest = s.dest; rideId = s.id; track(s.did); return true;
 }
 const CL = { economy: 'اقتصادي', comfort: 'مريح', family: 'عائلي' };
 const mult = c => ({ economy: 1, comfort: +cfg.comfort_mult || 1.3, family: +cfg.family_mult || 1.6 })[c || 'economy'] || 1;
@@ -147,7 +199,7 @@ const price = (d, e) => Math.round(e.b * mult(d.car_class) * 10) / 10;
 function idle() {
   sel = null; Object.keys(markers).forEach(k => { if (k != 'me' && k != 'dest') { markers[k].remove(); delete markers[k]; } });
   pickId = null;
-  sheet(`<b>إلى أين تريد الذهاب؟</b>${ids().length ? `<button onclick="mine()">📅 حجوزاتي (${ids().length})</button>` : ''}
+  sheet(`<b>إلى أين تريد الذهاب؟</b>${cu ? `<button onclick="cout()">🚪 خروج (${esc(cu.name || '')})</button><button onclick="walletUI()">💳 محفظتي: ${wBal} د.ل</button>${isAg ? '<button onclick="agentUI()">💼 شحن محفظة زبون</button>' : ''}` : `<button onclick="welcome()">🔐 تسجيل الدخول للحجز</button>`}${ids().length ? `<button onclick="mine()">📅 حجوزاتي (${ids().length})</button>` : ''}
 <div class="fld"><span>🟢</span><input id="qf" placeholder="من: موقعي الحالي" value="${esc(fromTxt)}" onfocus="tgt='from'" onkeydown="if(event.key=='Enter')search('from')"><button onclick="search('from')" aria-label="بحث">🔍</button><button onclick="useMe()" aria-label="موقعي الحالي">📍</button></div>
 <div class="fld"><span>🔴</span><input id="qt" placeholder="إلى: مثال ليتي، جامعة بنغازي" value="${esc(toTxt)}" onfocus="tgt='to'" onkeydown="if(event.key=='Enter')search('to')"><button onclick="search('to')" aria-label="بحث">🔍</button></div>
 <div id="res" class="res"></div>
@@ -240,17 +292,19 @@ function pick(id) {
   const e = base();
   sheet(head + (on ? `<div class="chips c2"><button class="${!later ? 'on' : ''}" onclick="setMode('now')">🚕 الآن</button><button class="${later ? 'on' : ''}" onclick="setMode('later')">📅 حجز مسبق</button></div>`
     : `<div class="note" style="background:#0e7c8618;border-color:#0e7c8666">هذا السائق ${s == 'busy' ? 'في رحلة الآن' : 'غير متصل الآن'}، يمكنك حجزه مسبقاً لموعد لاحق.</div>`) +
-`<p><b style="font-size:1.5rem">${price(d, e)} د.ل</b> <span class="h">• ${e.k.toFixed(1)} كم • الدفع نقداً للسائق</span></p>
+`<p><b style="font-size:1.5rem">${price(d, e)} د.ل</b> <span class="h">• ${e.k.toFixed(1)} كم • ${payM == 'wallet' ? 'الدفع من المحفظة' : 'الدفع نقداً للسائق'}</span></p>
 ${later ? `<label class="h">موعد الرحلة (السائق يعمل من ${hr(f)} إلى ${hr(o)}، ويمكنك الحجز حتى 7 أيام)</label><input id="cw" type="datetime-local" min="${lt(30)}" max="${lt(7 * 1440)}" value="${cwv || lt(90)}">` : ''}
-<input id="cn" placeholder="اسمك" value="${esc(ls('n'))}"><input id="cp" type="tel" placeholder="رقم هاتفك" value="${esc(ls('p'))}">
+${cu ? `<div class="chips c2"><button class="${payM == 'cash' ? 'on' : ''}" onclick="setPay('cash')">💵 نقداً</button><button class="${payM == 'wallet' ? 'on' : ''}" onclick="setPay('wallet')">💳 المحفظة (${wBal} د.ل)</button></div>` : ''}<input id="cn" placeholder="اسمك" value="${esc(ls('n'))}"><input id="cp" type="tel" placeholder="رقم هاتفك" value="${esc(ls('p'))}">
 <button class="p" onclick="book('${d.id}')">${later ? 'إرسال طلب الحجز' : 'تأكيد الحجز'}</button><button onclick="idle()">رجوع</button>`);
 }
 async function book(id) {
+  if (!cu) { alert('سجّل الدخول أو أنشئ حساباً لتتمكن من الحجز'); return welcome(); }
   const n = $('#cn').value.trim(), p = phone($('#cp').value);
   if (!n || !okPhone(p)) return alert('اكتب اسمك ورقم هاتف صحيحاً');
   sv('n', n); sv('p', p);
   pushOn('customer', p);
   const d = drivers.find(x => x.id == id) || {}, later = stat(d) != 'on' || mode == 'later';
+  if (later && payM == 'wallet') return alert('الدفع من المحفظة متاح حالياً للرحلات الفورية فقط، اختر الدفع نقداً للحجز المسبق');
   if (later) {
     const w = $('#cw').value; if (!w) return alert('اختر موعد الرحلة');
     const { data, error } = await SB.rpc('book_later', { d: id, n, p, la: me.lat, lo: me.lng, dla: dest.lat, dlo: dest.lng, t: new Date(w).toISOString() });
@@ -258,10 +312,10 @@ async function book(id) {
     addSched(data);
     return sheet(`<b>✅ تم إرسال طلب الحجز</b><p class="h">بانتظار موافقة ${esc(d.name)} على موعد ${fmtT(w)}. ستصلك رسالة إشعار عند الرد إن فعّلتها، وتجد الحالة في «حجوزاتي».</p><button class="p" onclick="mine()">📅 حجوزاتي</button><button onclick="idle()">رجوع</button>`);
   }
-  const { data, error } = await SB.rpc('book_ride', { d: id, n, p, la: me.lat, lo: me.lng, dla: dest.lat, dlo: dest.lng });
+  const { data, error } = await SB.rpc(payM == 'wallet' ? 'book_ride_wallet' : 'book_ride', { d: id, n, p, la: me.lat, lo: me.lng, dla: dest.lat, dlo: dest.lng });
   if (error) { alert(msg(error)); return idle(); }
   if (!data) { alert('لم يعد السائق متاحاً، اختر سائقاً آخر أو احجزه مسبقاً'); return idle(); }
-  rideId = data; sv('ride', JSON.stringify({ id: data, did: id, me, dest })); track(id);
+  rideId = data; curPay = payM; if (payM == 'wallet') wBal = Math.max(0, wBal - (+price(d, base()) || 0)); sv('ride', JSON.stringify({ id: data, did: id, me, dest, pay: payM })); track(id);
 }
 async function mine() {
   timers.forEach(clearInterval); timers = []; sel = null; rideId = null;
@@ -299,14 +353,14 @@ function track(did) {
     }
     if (s == 'done' || s == 'cancelled') {
       clear(); sv('ride', '');
-      return sheet(`<b>${s == 'done' ? '🎉 وصلت بالسلامة' : 'تم إلغاء الرحلة'}</b>${s == 'done' ? `<p class="h">ادفع للسائق نقداً: <b>${esc(x.fare)} د.ل</b></p>
+      return sheet(`<b>${s == 'done' ? '🎉 وصلت بالسلامة' : 'تم إلغاء الرحلة'}</b>${s == 'done' ? `<p class="h">${curPay == 'wallet' ? 'تم الدفع من محفظتك' : 'ادفع للسائق نقداً'}: <b>${esc(x.fare)} د.ل</b></p>
 <div id="rate"><p class="h" style="text-align:center">كيف كانت رحلتك؟</p><div class="stars">${[1, 2, 3, 4, 5].map(i => `<button onclick="rate(${i})" aria-label="${i} نجوم">★</button>`).join('')}</div></div>` : ''}
 <button class="p" onclick="cust()">رجوع للخريطة</button>`);
     }
     const k = d && d.lat ? km(me.lat, me.lng, d.lat, d.lng) : 0;
     sheet(`<b>${esc(d && d.name)}</b><p class="h">${esc(d && d.car)} • ${esc(d && d.plate)}</p>
 <p>${s == 'arrived' ? '✅ السائق وصل إليك' : `🚕 السائق في الطريق • ${k.toFixed(1)} كم (حوالي ${eta(k)} دقيقة)`}</p>
-<p><b style="font-size:1.4rem">${esc(x && x.fare)} د.ل</b> <span class="h">نقداً للسائق</span></p>
+<p><b style="font-size:1.4rem">${esc(x && x.fare)} د.ل</b> <span class="h">${curPay == 'wallet' ? 'من محفظتك' : 'نقداً للسائق'}</span></p>
 <div class="row"><a class="b" href="tel:${esc(x && x.dphone)}">📞 اتصال</a><a class="b" href="https://wa.me/${wa(x && x.dphone)}">واتساب</a></div>
 <div class="row"><button onclick="share()">📤 مشاركة الرحلة</button><button class="sos" onclick="sos('customer')">🆘 طوارئ</button></div>
 ${s == 'pending' ? `<button onclick="cancelR()">إلغاء الحجز</button>` : ''}`);
@@ -341,6 +395,7 @@ function stopWatch() { if (wid != null) { navigator.geolocation.clearWatch(wid);
 async function drv() {
   tab(2); stopWatch(); clear(); rideId = null; lastKey = '';
   const { data: { session } } = await SB.auth.getSession();
+  if (session && session.user.user_metadata.role == 'customer') { await SB.auth.signOut(); cu = null; return authUI('login'); }
   if (!session) return authUI('login');
   uid = session.user.id;
   const { data } = await SB.from('drivers').select('id,name,car,plate,gender,car_class,approved,available,busy,rating_sum,rating_cnt,rides_done,work_from,work_to').eq('id', uid).single();
@@ -421,7 +476,7 @@ async function dtick() {
     put('c', r.clat, r.clng, 'me'); put('x', r.dlat, r.dlng, 'dest'); map.setView([r.clat, r.clng], 15);
     sheet(`<b>🔔 ${esc(r.cname)}</b><p class="h">${r.status == 'arrived' ? 'وصلت إلى الزبون' : 'زبون ينتظرك على الخريطة'}</p>
 <div class="row"><a class="b" href="tel:${esc(r.cphone)}">📞 اتصال</a><a class="b" href="https://wa.me/${wa(r.cphone)}">واتساب</a></div>
-<p><b style="font-size:1.4rem">${esc(r.fare)} د.ل</b> <span class="h">حصّلها نقداً من الزبون</span></p>
+<p><b style="font-size:1.4rem">${esc(r.fare)} د.ل</b> <span class="h">${r.pay == 'wallet' ? '💳 مدفوعة من محفظة الزبون، لا تحصّل نقداً' : 'حصّلها نقداً من الزبون'}</span></p>
 ${r.status == 'pending' ? `<button class="p" onclick="setR('${r.id}','arrived')">وصلت إلى الزبون</button>` : `<button class="p" onclick="setR('${r.id}','done')">انتهت الرحلة</button>`}
 <button onclick="cancR('${r.id}','noshow')">الزبون لا يرد / حجز وهمي (تُرجَع العمولة)</button><button onclick="cancR('${r.id}','other')">إلغاء لسبب آخر (لا تُرجَع العمولة)</button><button class="sos" onclick="sos('driver')">🆘 طوارئ</button>`);
   } else {
