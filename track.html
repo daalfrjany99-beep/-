@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>متابعة الرحلة | بنغازي تاكسي</title><meta name="robots" content="noindex"><link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;600;700&family=Tajawal:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.9"></script>
+<script src="config.js"></script>
+<style>html,body{height:100%;overflow:hidden}#map{position:absolute;inset:0}
+#box{position:absolute;bottom:0;left:0;right:0;z-index:500;background:var(--card);padding:18px 16px calc(14px + env(safe-area-inset-bottom,0px));border-radius:20px 20px 0 0;box-shadow:0 -6px 22px #0b2a3a45}
+.pin{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:20px;background:var(--ac);border:3px solid #0b2a3a}.pin.c{background:#2f7bff;font-size:0;width:18px;height:18px}.pin.d{background:var(--red)}</style></head>
+<body><div id="map"></div><div id="box"><b>جارٍ التحميل…</b></div>
+<script src="common.js"></script>
+<script>
+const rid = new URLSearchParams(location.search).get('r'), map = L.map('map', { zoomControl: false }).setView([32.1167, 20.0667], 13);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(map);
+const ic = (c, e) => L.divIcon({ className: '', html: `<div class="pin ${c}">${e}</div>`, iconSize: [38, 38], iconAnchor: [19, 19] });
+let mk = null, fit = false, drawn = false, path = [], line = null;
+async function tick() {
+  if (!rid) return $('#box').innerHTML = '<b>رابط غير صحيح</b>';
+  const { data, error } = await SB.rpc('ride_live', { rid }), x = data && data[0];
+  if (error || !x) return $('#box').innerHTML = '<b>لا توجد رحلة بهذا الرابط، أو انتهت صلاحيته.</b>';
+  if (!drawn) { L.marker([x.clat, x.clng], { icon: ic('c', '') }).addTo(map); L.marker([x.dlat, x.dlng], { icon: ic('d', '📍') }).addTo(map); drawn = true; }
+  if (x.lat) { if (mk) mk.setLatLng([x.lat, x.lng]); else mk = L.marker([x.lat, x.lng], { icon: ic('', '🚕') }).addTo(map);
+    const l = path[path.length - 1]; if (!l || l[0] != x.lat || l[1] != x.lng) path.push([x.lat, x.lng]);
+    if (line) line.setLatLngs(path); else line = L.polyline(path, { color: '#0e7c86', weight: 4, dashArray: '6 6' }).addTo(map);
+    if (!fit) { map.fitBounds([[x.lat, x.lng], [x.clat, x.clng], [x.dlat, x.dlng]], { padding: [60, 60] }); fit = true; } }
+  const st = { pending: '🚕 السيارة في الطريق إلى الراكب', arrived: '📍 السائق وصل إلى الراكب', done: '✅ انتهت الرحلة بسلام', cancelled: '❌ تم إلغاء الرحلة' }[x.status] || x.status;
+  const ago = x.upd ? Math.round((Date.now() - new Date(x.upd)) / 60000) : null;
+  $('#box').innerHTML = `<b>${st}</b><p class="h" style="margin:4px 0 0">${esc(x.dname)} • ${esc(x.car)} • لوحة ${esc(x.plate)}${ago != null && x.status == 'pending' || x.status == 'arrived' ? ` • آخر تحديث للموقع قبل ${ago} د` : ''}</p>`;
+  if (x.status == 'done' || x.status == 'cancelled') clearInterval(t);
+}
+tick(); const t = setInterval(tick, 5000);
+</script></body></html>

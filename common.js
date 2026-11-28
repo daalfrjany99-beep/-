@@ -15,10 +15,16 @@ const msg = e => {
   const m = (e && e.message) || String(e);
   if (/already registered/i.test(m)) return 'هذا الرقم مسجّل من قبل، استخدم تسجيل الدخول';
   if (/invalid login/i.test(m)) return 'الرقم أو كلمة السر غير صحيحة';
+  if (/list_drivers/i.test(m)) return 'قاعدة البيانات تحتاج تحديثاً: شغّل ملف setup7.sql في Supabase';
   if (/column|schema cache|does not exist/i.test(m)) return 'قاعدة البيانات تحتاج تحديثاً: شغّل ملف setup3.sql في Supabase';
   if (/rate limit/i.test(m)) return 'محاولات كثيرة، انتظر قليلاً ثم أعد المحاولة';
   return m;
 };
+// وقت العمل: ساعات من 0 إلى 24
+const hr = h => h == 0 || h == 24 ? '12 منتصف الليل' : h < 12 ? h + ' ص' : h == 12 ? '12 ظهراً' : (h - 12) + ' م';
+const inWin = d => { const t = new Date(), h = t.getHours() + t.getMinutes() / 60, f = d.work_from ?? 8, o = d.work_to ?? 22; return f < o ? h >= f && h < o : h >= f || h < o; };
+const tl = d => { const f = d.work_from ?? 8, o = d.work_to ?? 22, t = new Date(), now = (t.getHours() + t.getMinutes() / 60) / 24 * 100, seg = (a, b) => `<i style="left:${a / 24 * 100}%;width:${(b - a) / 24 * 100}%"></i>`;
+  return `<div class="tl" dir="ltr" title="شريط اليوم من 12 ص إلى 12 م">${f < o ? seg(f, o) : seg(f, 24) + seg(0, o)}<b style="left:${now}%"></b></div>`; };
 if (typeof SB_URL === 'undefined' || SB_URL.includes('PROJECT_ID')) alert('ملف config.js ناقص أو غير معدّل');
 const SB = (typeof supabase !== 'undefined') ? supabase.createClient(SB_URL, SB_KEY) : null;
 

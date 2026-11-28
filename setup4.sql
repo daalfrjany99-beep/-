@@ -50,5 +50,7 @@ revoke all on driver_track from anon, authenticated;
 grant insert(driver_id, ride_id, lat, lng) on driver_track to authenticated;
 grant select on driver_track to authenticated;
 grant usage on sequence driver_track_id_seq to authenticated;
+drop policy if exists tr_ins on driver_track;
 create policy tr_ins on driver_track for insert to authenticated with check (driver_id = auth.uid());
+drop policy if exists tr_adm on driver_track;
 create policy tr_adm on driver_track for select to authenticated using (is_admin());

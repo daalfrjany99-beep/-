@@ -118,16 +118,15 @@ footer a{color:var(--ac);text-decoration:none}
   <details><summary>كيف أُثبّت التطبيق؟</summary><p>افتح الموقع في Chrome ثم اختر «إضافة إلى الشاشة الرئيسية».</p></details>
 </div></section>
 
-<footer><b style="color:#fff">🚕 بنغازي تاكسي</b><br>بنغازي، ليبيا · <a href="app.html">احجز الآن</a> · <a href="app.html#driver">دخول السائقين</a><br>خرائط © مساهمو OpenStreetMap</footer>
+<footer><b style="color:#fff">🚕 بنغازي تاكسي</b><br>بنغازي، ليبيا · <a href="app.html">احجز الآن</a> · <a href="app.html#driver">دخول السائقين</a> · <a href="privacy.html">الخصوصية</a> · <a href="terms.html">الشروط</a><br>خرائط © مساهمو OpenStreetMap</footer>
 
 <script src="common.js"></script>
 <script>
 (async()=>{try{
-  const since=new Date(Date.now()-12e4).toISOString();
-  const q=g=>SB.from('drivers').select('id',{count:'exact',head:true}).eq('available',true).eq('gender',g).gt('updated_at',since);
-  const [m,f]=await Promise.all([q('male'),q('female')]);
-  if(m.error||f.error)throw 0;
-  $('#cm').textContent='👨 سائقون: '+(m.count||0);$('#cf').textContent='👩 سائقات: '+(f.count||0);
+  const {data,error}=await SB.rpc('list_drivers'); if(error)throw 0;
+  const c=(g,f)=>data.filter(d=>d.gender==g&&f(d)).length, on=d=>d.online&&!d.busy;
+  $('#cm').textContent='👨 سائقون: '+c('male',on)+' متاح من '+c('male',()=>true);
+  $('#cf').textContent='👩 سائقات: '+c('female',on)+' متاحة من '+c('female',()=>true);
 }catch(e){document.querySelector('.live').style.display='none'}})();
 </script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>

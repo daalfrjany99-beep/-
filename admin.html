@@ -38,7 +38,7 @@ h3{margin:22px 0 8px}
 <script src="common.js"></script>
 <script>
 const app = h => $('#app').innerHTML = h;
-let ds = [], bal = {}, filt = 'all', term = '', amap = null, layer = null, tlayer = null, liveT = null, watchRide = null, fitted = false;
+let ds = [], bal = {}, filt = 'all', term = '', amap = null, layer = null, tlayer = null, liveT = null, watchRide = null, fitted = false, seenSos = new Set();
 
 async function start() {
   const { data: { session } } = await SB.auth.getSession();
@@ -72,6 +72,7 @@ async function load() {
   app(`<header><b>🚕 لوحة الإدارة</b><button onclick="out()">خروج</button></header><main>
 <div class="stats"><div><b>${eDay.toFixed(2)}</b><span>أرباح اليوم (د.ل)</span></div><div><b>${eMon.toFixed(2)}</b><span>أرباح الشهر (د.ل)</span></div><div><b>${earn.toFixed(2)}</b><span>إجمالي الأرباح (د.ل)</span></div><div><b>${ds.length}</b><span>إجمالي السائقين</span></div>
 <div><b>${ds.filter(x => !x.approved).length}</b><span>بانتظار الموافقة</span></div><div><b>${ds.filter(x => x.gender == 'female').length}</b><span>سائقات</span></div><div><b>${done}</b><span>رحلات مكتملة (آخر 40)</span></div></div>
+<div id="sosbox"></div>
 <h3>🗺️ المراقبة المباشرة</h3>
 <div id="amap"></div><div id="act" class="grid"></div>
 <h3>السائقون</h3>
@@ -82,6 +83,7 @@ async function load() {
 <h3>التسعير</h3><div class="c" style="max-width:420px"><label class="h">سعر الفتح (دينار)</label><input id="sb" type="number" step="any" value="${st.base}">
 <label class="h">سعر الكيلومتر (دينار)</label><input id="sk" type="number" step="any" value="${st.per_km}">
 <label class="h">نسبة عمولتك (%)</label><input id="sp" type="number" step="any" value="${st.pct}">
+<label class="h">رقم الطوارئ (يظهر للزبون عند الضغط على SOS)</label><input id="ss" type="tel" value="${esc(st.sos_phone || '')}">
 <label class="h">معامل الفئة المريحة (×)</label><input id="sc" type="number" step="any" value="${st.comfort_mult ?? 1.3}">
 <label class="h">معامل الفئة العائلية (×)</label><input id="sf" type="number" step="any" value="${st.family_mult ?? 1.6}"><button class="p" onclick="saveS()">حفظ التسعير</button></div></main>`);
   list(); initMap();
@@ -90,7 +92,7 @@ function list() {
   const t = term.trim().toLowerCase();
   const f = ds.filter(d => (filt == 'all' || (filt == 'pending' ? !d.approved : d.gender == filt)) && (!t || [d.name, d.phone, d.plate].join(' ').toLowerCase().includes(t)));
   $('#ds').innerHTML = f.map(d => `<div class="c"><b>${esc(d.name)} <span class="badge ${d.gender}">${GL(d.gender)}</span> ${d.approved ? '✅' : '⏳'}</b>
-<p class="h">${esc(d.phone)} • ${esc(d.car)} • ${{ economy: 'اقتصادي', comfort: 'مريح', family: 'عائلي' }[d.car_class] || ''} • لوحة ${esc(d.plate)}<br>الرصيد: ${(bal[d.id] || 0).toFixed(2)} • ${d.rides_done} رحلة • ${stars(d.rating_sum, d.rating_cnt)}</p>
+<p class="h">${esc(d.phone)} • ${esc(d.car)} • ${{ economy: 'اقتصادي', comfort: 'مريح', family: 'عائلي' }[d.car_class] || ''} • لوحة ${esc(d.plate)}<br>🕐 ${hr(d.work_from ?? 8)} – ${hr(d.work_to ?? 22)}<br>الرصيد: ${(bal[d.id] || 0).toFixed(2)} • ${d.rides_done} رحلة • ${stars(d.rating_sum, d.rating_cnt)}</p>
 <div class="r"><button onclick="doc('${d.id}','license')">الرخصة</button><button onclick="doc('${d.id}','car')">السيارة</button><button onclick="doc('${d.id}','id')">الهوية</button></div>
 <div class="r"><button class="p" onclick="appr('${d.id}',${!d.approved})">${d.approved ? 'إيقاف' : 'موافقة'}</button><button onclick="topUp('${d.id}')">شحن رصيد</button><button onclick="gen('${d.id}','${d.gender == 'female' ? 'male' : 'female'}')">تغيير التصنيف</button></div></div>`).join('') || '<p class="h">لا نتائج</p>';
 }
@@ -109,7 +111,8 @@ async function topUp(id) {
 }
 async function saveS() {
   const { error } = await SB.rpc('admin_settings', { b: +$('#sb').value, k: +$('#sk').value, p: +$('#sp').value, cm: +$('#sc').value, fm: +$('#sf').value });
-  alert(error ? error.message : 'تم الحفظ');
+  const e2 = (await SB.rpc('admin_set_sos', { p: dg($('#ss').value).trim() })).error;
+  alert(error || e2 ? msg(error || e2) : 'تم الحفظ');
 }
 
 /* ===== المراقبة المباشرة ===== */
@@ -139,7 +142,13 @@ async function live() {
   $('#act').innerHTML = rs.length ? rs.map(r => `<div class="c"><b>🔔 ${esc(r.cname)} ← ${esc((names[r.driver_id] || {}).name)}</b><p class="h">${r.status == 'arrived' ? '📍 السائق وصل' : '🚕 في الطريق'} • ${esc(r.fare)} د.ل • ${esc(r.dist_km)} كم</p><button onclick="showRoute('${r.id}')">تتبّع مسار السائق</button></div>`).join('') : '<p class="h">لا توجد رحلات جارية الآن. السائقون الظاهرون على الخريطة هم المتصلون خلال آخر 3 دقائق.</p>';
   if (!fitted && (a.data || []).some(d => d.lat)) { amap.fitBounds((a.data || []).filter(d => d.lat).map(d => [d.lat, d.lng]), { padding: [40, 40], maxZoom: 15 }); fitted = true; }
   if (watchRide) drawTrack(false);
+  const { data: sa } = await SB.from('sos_alerts').select('*').eq('handled', false).order('created_at', { ascending: false });
+  const box = $('#sosbox'); if (box) box.innerHTML = (sa || []).map(z => `<div class="c" style="border:2px solid var(--red);background:#d8432f18;margin-bottom:8px"><b>🆘 نداء طوارئ من ${z.who == 'driver' ? 'السائق' : 'الزبون'}</b><p class="h">${new Date(z.created_at).toLocaleTimeString('ar-LY')} • الرحلة: ${esc(String(z.ride_id || '').slice(0, 8))}</p><div class="r"><button onclick="showSos(${z.lat},${z.lng})">📍 عرض الموقع</button><button onclick="sosDone(${z.id})">تم التعامل</button></div></div>`).join('');
+  (sa || []).forEach(z => { if (!seenSos.has(z.id)) { seenSos.add(z.id); beep(); if (z.lat) L.marker([z.lat, z.lng], { icon: ic('ds', '🆘') }).addTo(tlayer); } });
 }
+function beep() { try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(); o.connect(a.destination); o.frequency.value = 660; o.start(); setTimeout(() => { o.stop(); a.close() }, 900); navigator.vibrate && navigator.vibrate([300, 150, 300]) } catch (e) {} }
+function showSos(la, lo) { amap.setView([la, lo], 16); $('#amap').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+async function sosDone(i) { const { error } = await SB.rpc('admin_resolve_sos', { i }); if (error) alert(msg(error)); live(); }
 async function showRoute(rid) { watchRide = rid; await drawTrack(true); $('#amap').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
 async function drawTrack(first) {
   const { data, error } = await SB.from('driver_track').select('lat,lng,at').eq('ride_id', watchRide).order('at').limit(3000);

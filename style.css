@@ -13,5 +13,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 .h{margin:0;color:var(--mut)}
 .badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:.78rem;font-weight:700;color:#fff}
 .badge.female{background:var(--f)}.badge.male{background:var(--m)}
+.tl{position:relative;height:7px;background:var(--bd);border-radius:7px;margin:6px 0 2px}
+.tl i{position:absolute;top:0;bottom:0;background:var(--sea);border-radius:7px}
+.tl b{position:absolute;top:-3px;width:3px;height:13px;background:var(--red);border-radius:2px;font-size:0}
+.av{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:1.15rem;flex:none}
+.av.female{background:var(--f)}.av.male{background:var(--m)}
 .strip{height:10px;background:repeating-conic-gradient(#0b2a3a 0 25%,var(--ac) 0 50%) 0 0/20px 20px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
