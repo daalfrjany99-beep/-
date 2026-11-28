@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>لوحة الإدارة</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.9"></script>
+<script src="config.js"></script>
+<script>if(typeof supabase==='undefined'||typeof SB_URL==='undefined')addEventListener('DOMContentLoaded',()=>{document.body.insertAdjacentHTML('afterbegin','<div style="position:fixed;z-index:9999;top:70px;left:10px;right:10px;background:#d8432f;color:#fff;padding:12px;border-radius:12px;font:16px sans-serif">'+(typeof supabase==='undefined'?'مكتبة Supabase ما تحملتش. اتأكدي من الإنترنت وحدثي الصفحة':'ملف config.js ناقص. ارفعيه على GitHub مع باقي الملفات')+'</div>')})</script>
 <style>
 :root{--bg:#f6f8f7;--fg:#14302f;--mut:#5b706e;--ac:#f2b705;--bd:#d5dedc}
 @media(prefers-color-scheme:dark){:root{--bg:#16211f;--fg:#eef4f2;--mut:#9db3af;--bd:#364946}}
@@ -20,7 +22,8 @@ input{width:100%}
 <body>
 <div id="app"></div>
 <script>
-const SB = supabase.createClient('SUPABASE_URL', 'SUPABASE_ANON_KEY');
+if (SB_URL.includes('PROJECT_ID')) alert('عدلي ملف config.js وحطي معرف مشروعك مكان PROJECT_ID');
+const SB = supabase.createClient(SB_URL, SB_KEY);
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const em = p => String(p).replace(/\D/g, '') + '@taxi.app';

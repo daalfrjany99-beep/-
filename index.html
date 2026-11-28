@@ -10,7 +10,9 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;600;700&family=Tajawal:wght@400;700&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.9"></script>
+<script src="config.js"></script>
+<script>if(typeof supabase==='undefined'||typeof SB_URL==='undefined')addEventListener('DOMContentLoaded',()=>{document.body.insertAdjacentHTML('afterbegin','<div style="position:fixed;z-index:9999;top:70px;left:10px;right:10px;background:#d8432f;color:#fff;padding:12px;border-radius:12px;font:16px sans-serif">'+(typeof supabase==='undefined'?'مكتبة Supabase ما تحملتش. اتأكدي من الإنترنت وحدثي الصفحة':'ملف config.js ناقص. ارفعيه على GitHub مع باقي الملفات')+'</div>')})</script>
 <style>
 :root{--bg:#f1f5f6;--card:#fff;--fg:#0b2a3a;--mut:#5d7580;--ac:#ffc400;--sea:#0e7c86;--bd:#d3dee2;--red:#d8432f}
 @media(prefers-color-scheme:dark){:root{--bg:#0f1c24;--card:#15262f;--fg:#eaf3f6;--mut:#93abb5;--bd:#2a4350}}
@@ -42,8 +44,8 @@ b{font-size:1.2rem;font-weight:700}
 <div id="bar"><button id="t1" class="on">أبي سواق</button><button id="t2">أنا سواق</button></div>
 <div id="sheet"></div>
 <script>
-// ===== إعدادات Supabase: ضعي رابط المشروع والمفتاح العام هنا =====
-const SB = supabase.createClient('SUPABASE_URL', 'SUPABASE_ANON_KEY');
+if (SB_URL.includes('PROJECT_ID')) alert('عدلي ملف config.js وحطي معرف مشروعك مكان PROJECT_ID');
+const SB = supabase.createClient(SB_URL, SB_KEY);
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');

@@ -2,8 +2,9 @@
 
 1) Supabase: افتحي SQL Editor وشغلي setup.sql ثم setup2.sql بالترتيب.
 2) Authentication > Providers > Email: عطلي Confirm email.
-3) في index.html و admin.html بدلي SUPABASE_URL و SUPABASE_ANON_KEY
-   (من Settings > API). استعملي anon key فقط، وما تحطيش service_role أبداً.
+3) افتحي config.js وبدلي PROJECT_ID بمعرف مشروعك فقط (الحروف بعد
+   project/ في رابط Supabase). المفتاح موجود جاهز. استعملي publishable key فقط،
+   وما تحطيش secret key أبداً.
 4) GitHub: فكي الضغط عن الملف في النقال، أنشئي repository جديد،
    Add file > Upload files وارفعي كل الملفات، بعدها Settings > Pages
    واختاري branch main و folder root.
